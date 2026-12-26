@@ -13,6 +13,7 @@ async function executeTask(label) {
 exports.run=async()=>{
  const mode=process.env.EGE_HOST_MODE || 'lib';
  const standalone=mode==='standalone';
+ if(!standalone) {for(let i=0;i<40&&!vscode.workspace.workspaceFolders?.length;i++)await new Promise(r=>setTimeout(r,250));assert.ok(vscode.workspace.workspaceFolders?.length,'VS Code launched without the requested workspace');}
  const workspace=standalone?path.dirname(process.env.EGE_STANDALONE_FILE):vscode.workspace.workspaceFolders[0].uri.fsPath;
  const extension=vscode.extensions.getExtension('wysaid.ege');assert.ok(extension);await extension.activate();
  if(!standalone){
