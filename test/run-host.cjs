@@ -5,8 +5,10 @@ const {spawn}=require('node:child_process');
  const root=path.resolve(__dirname,'..');
  const mode=process.env.EGE_HOST_MODE || 'lib';
  const sandbox=fs.mkdtempSync(path.join(os.tmpdir(),'ege-vscode-host-'));
- const workspace=path.join(sandbox,'XEGE 中文 space - '+mode);fs.mkdirSync(workspace);
-const standalone=mode==='standalone';const standaloneFile=path.join(workspace,'单文件 main.cpp');if(standalone)fs.writeFileSync(standaloneFile,'// test source\n');
+ const mingw=process.platform==='win32'&&!!process.env.EGE_MINGW_VARIANT;
+ // Fixed WinLibs GCC/Make/Ninja are not Unicode path-safe; MSVC remains the Unicode lane.
+ const workspace=path.join(sandbox,(mingw?'XEGE ASCII space - ':'XEGE 中文 space - ')+mode);fs.mkdirSync(workspace);
+const standalone=mode==='standalone';const standaloneFile=path.join(workspace,mingw?'single main.cpp':'单文件 main.cpp');if(standalone)fs.writeFileSync(standaloneFile,'// test source\n');
 const openPath=standalone?standaloneFile:workspace;
  const userData=path.join(sandbox,'user-data');fs.mkdirSync(path.join(userData,'User'),{recursive:true});
  fs.writeFileSync(path.join(userData,'User','settings.json'),JSON.stringify({'security.workspace.trust.enabled':false,'window.restoreWindows':'none','workbench.startupEditor':'none','update.mode':'none','telemetry.telemetryLevel':'off','extensions.autoUpdate':false,'extensions.autoCheckUpdates':false,'ege.mingwVariant':process.env.EGE_MINGW_VARIANT||'mingw64'}));

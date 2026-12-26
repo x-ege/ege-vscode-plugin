@@ -57,7 +57,7 @@ export async function buildSingleNative(file:string,sdk:string,withSource:boolea
     const definition=singleFileCMake(file,sdk,withSource,showConsole);
     await fs.writeFile(path.join(dir,'CMakeLists.txt'), definition);
     if(process.platform==='win32' && generator==='MinGW Makefiles' && /[^ -~]/.test(file+sdk+cache)) {
-        throw new Error('MinGW Makefiles cannot reliably handle Unicode paths. Set CMAKE_GENERATOR=Ninja, CC=gcc and CXX=g++ or choose the Ninja generator with matching compiler environment.');
+        throw new Error('MinGW Makefiles cannot reliably handle Unicode paths. Use an ASCII workspace/cache path or choose MSVC for Unicode paths.');
     }
     const args=['-S',dir,'-B',path.join(dir,'build'),'-DCMAKE_BUILD_TYPE=Release','-DEGE_MINGW_VARIANT='+variant];
     if(generator) args.push('-G',generator);

@@ -2,6 +2,8 @@
 import * as vscode from 'vscode';
 import * as fs from 'fs-extra';
 import * as path from 'path';
+import * as os from 'os';
+import * as crypto from 'crypto';
 import { ege } from './ege';
 import { SDK_VERSION, SDK_COMMIT, SDK_URL, verifySdk, isVerifiedSdk, installDownloadedSdk } from './sdk';
 
@@ -10,10 +12,16 @@ export class EGEInstaller {
     private task?: Promise<string>;
     readonly egeTempDir: string;
     readonly egeInstallerDir: string;
+    readonly singleBuildDir: string;
     readonly egeBundleDir: string;
     constructor(context: vscode.ExtensionContext) {
         this.egeTempDir = path.join(context.globalStorageUri.fsPath, 'native-sdk');
         this.egeInstallerDir = path.join(this.egeTempDir, SDK_VERSION + '-' + SDK_COMMIT.slice(0,12));
+        // MSBuild FileTracker still fails on >MAX_PATH paths inside CMake try_compile.
+        // Keep only disposable build intermediates in a short per-profile user temp directory.
+        this.singleBuildDir = process.platform==='win32'
+            ? path.join(os.tmpdir(), 'ege-' + crypto.createHash('sha256').update(this.egeTempDir).digest('hex').slice(0,12))
+            : path.join(this.egeTempDir, 'single-build');
         this.egeBundleDir = context.asAbsolutePath('bundle/ege_bundle');
     }
     async ensureInstalled(resource?: vscode.Uri, force = false): Promise<string> {
@@ -44,6 +52,7 @@ export class EGEInstaller {
     async clearPluginCache() {
         if (this.task) throw new Error('SDK installation is running.');
         await fs.remove(this.egeTempDir);
+        if(process.platform==='win32') await fs.remove(this.singleBuildDir);
         vscode.window.showInformationMessage('EGE: SDK cache cleared.');
     }
     static registerContext(context: vscode.ExtensionContext) { this.current = new EGEInstaller(context); }

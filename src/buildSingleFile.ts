@@ -33,7 +33,7 @@ export async function buildCurrentActiveFile(file:string) {
         }
         const installer=EGEInstaller.instance();
         if(!sdk) sdk=await installer.ensureInstalled(uri);
-        const cache=path.join(installer.egeTempDir,'single-build');
+        const cache=installer.singleBuildDir;
         const cmake=cfg.get<string>('cmakePath','cmake');
         const generator=cfg.get<string>('cmakeGenerator','') || process.env.CMAKE_GENERATOR || '';
         const log=(s:string)=>ege.getOutputChannel().append(s);

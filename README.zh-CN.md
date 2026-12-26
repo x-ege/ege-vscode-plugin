@@ -14,7 +14,7 @@
 - Linux x86_64：GCC 或 Clang、CMake、pkg-config、Cairo、X11、线程；需要 X11 或 XWayland 图形会话。如 Debian/Ubuntu：`sudo apt install build-essential cmake pkg-config libcairo2-dev libx11-dev`。ARM 等其他架构可尝试源码模式，不承诺存在预编译库。
 - Windows：MSVC v142 14.29+（VS 2019 16.11 或更新版本，安装 C++ 桌面开发工作负载）；MinGW x64 须选择 ABI 对应的 SDK 变体。不要混用不同 GCC/CRT/线程模式。
 
-MinGW 用户在正确编译器位于 PATH 的环境中启动 VS Code，并设置 CMAKE_GENERATOR=Ninja, CC=gcc, CXX=g++，按 SDK 的工具链元数据设置 `ege.mingwVariant`。单文件模式也支持 `ege.cmakeGenerator`；`ege.cmakePath` 可以指定 CMake 路径。调试依赖 C/C++ 扩展，Windows 可区分 MSVC 与 MinGW、Mac 使用 LLDB，Linux 使用 GDB。
+MinGW 用户在正确编译器位于 PATH 的环境中启动 VS Code，并设置 CMAKE_GENERATOR=MinGW Makefiles, CC=gcc, CXX=g++，按 SDK 的工具链元数据设置 `ege.mingwVariant`。单文件模式也支持 `ege.cmakeGenerator`；`ege.cmakePath` 可以指定 CMake 路径。调试依赖 C/C++ 扩展，Windows 可区分 MSVC 与 MinGW、Mac 使用 LLDB，Linux 使用 GDB。
 
 ## 下载、版本与旧配置
 默认离线使用内置 SDK，版本化缓存属于插件自身，不会写入系统编译器路径。旧全局配置命令现在只准备私有 SDK 缓存；历史缓存和已安装的编译器文件不会被清理。
@@ -31,4 +31,4 @@ npx vsce package --no-dependencies
 真实扩展宿主测试：分别设置 EGE_HOST_MODE=lib 或 source，运行 npm run test:host；Linux 可用 Xvfb。验收覆盖工作区创建、原生构建、可见 GUI、单文件运行。CI 不发布 Marketplace。
 摄像头与音频硬件功能仍取决于系统权限与设备，安装插件不会自动开启。
 
-Windows 含中文等非 ASCII 路径的 MinGW 项目请使用 Ninja（mingw32-make 会破坏 UTF-8 路径）；ASCII 路径仍可使用 MinGW Makefiles。Windows 运行任务使用 PowerShell 控制台适配层等待原生 GUI 程序并传回退出码，不修改执行策略。
+固定 WinLibs MinGW 工具链支持 ASCII 路径（包括空格）；其自带 mingw32-make 和 Ninja 都可能破坏 UTF-8 路径。中文等非 ASCII 工作区请使用 MSVC，或自行验证支持 Unicode 的 MinGW 工具链。Windows 运行任务使用 PowerShell 控制台适配层等待原生 GUI 程序并传回退出码，不修改执行策略。
