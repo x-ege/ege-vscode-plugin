@@ -1,6 +1,6 @@
 // Invoked inside a fresh VS Code Extension Host; calls real registered commands and tasks.
 const vscode=require('vscode'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
-const {execFileSync}=require('node:child_process');
+const {execFileSync,spawnSync}=require('node:child_process');
 function waitForFile(file,timeout=30000){return new Promise((resolve,reject)=>{let i=setInterval(()=>{if(fs.existsSync(file)){clearInterval(i);clearTimeout(t);resolve();}},100);let t=setTimeout(()=>{clearInterval(i);reject(new Error('Missing GUI evidence '+file));},timeout);});}
 async function executeTask(label,timeout=180000) {
  let task; for(let i=0;i<30&&!task;i++){const tasks=await vscode.tasks.fetchTasks();task=tasks.find(t=>t.name===label);if(!task)await new Promise(r=>setTimeout(r,250));} assert.ok(task,'Task not found: '+label);
@@ -79,7 +79,14 @@ int main(){
  // Run generated ProcessExecution task (build dependencies included).
  if(!standalone){
  await executeTask('Configure Project (Release)',120000);
- await executeTask('Build Project (Release)',mode==='source'?480000:180000);
+ try {await executeTask('Build Project (Release)',mode==='source'?480000:180000);}
+ catch(error) {
+   const cmake=vscode.workspace.getConfiguration('ege',vscode.Uri.file(workspace)).get('cmakePath','cmake');
+   console.error('Replaying identical CMake build for diagnostics (not acceptance):');
+   const replay=spawnSync(cmake,['--build','build/Release','--config','Release','--parallel','2','--verbose'],{cwd:workspace,encoding:'utf8',timeout:120000});
+   console.error(replay.stdout,replay.stderr,replay.error||'');
+   throw error;
+ }
  await executeTask('Run Project (Release)',mode==='source'?480000:180000);
  assert.match(fs.readFileSync(evidence,'utf8'),/version=261200/);
  fs.unlinkSync(evidence); }
