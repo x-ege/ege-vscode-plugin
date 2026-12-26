@@ -58,6 +58,11 @@ int main(){
   ege::randomize(1234); bool sawNonzero=false;for(int i=0;i<64;i++){unsigned n=ege::random(100);if(n>=100)return 9;if(n>0)sawNonzero=true;}if(!sawNonzero)return 10;
   ege::initgraph(160,100,ege::INIT_DEFAULT|ege::INIT_NOFORCEEXIT);
   ege::setbkcolor(ege::BLACK);ege::cleardevice();ege::setfillcolor(EGERGB(51,102,153));ege::bar(4,4,20,20);ege::flushwindow();
+  ege::setcolor(ege::WHITE);ege::ellipse(105,55,0,360,25,15);
+  auto lit=[](int x,int y){return (ege::getpixel(x,y)&0xffffffu)!=0;};
+  auto litNear=[&](int x,int y){for(int dy=-2;dy<=2;++dy)for(int dx=-2;dx<=2;++dx)if(lit(x+dx,y+dy))return true;return false;};
+  if(!litNear(80,55)||!litNear(130,55)||!litNear(105,40)||!litNear(105,70)||lit(105,55)||litNear(145,55))return 11;
+  ege::flushwindow();
   ege::delay_ms(150);
   auto h=ege::getHWnd();if(!h)return 2;
   bool visible=true;
@@ -70,7 +75,7 @@ int main(){
 #endif
   if(!visible || (ege::getpixel(12,12)&0xffffffu)!=(EGERGB(51,102,153)&0xffffffu)) return 4;
   ege::delay_ms(800);
-  FILE*f=fopen("native-gui-pass.txt","w");if(!f)return 5;fprintf(f,"native GUI visible and rendered; seeded RNG/range passed, version=%ld",ege::getGraphicsVer());fclose(f);
+  FILE*f=fopen("native-gui-pass.txt","w");if(!f)return 5;fprintf(f,"native GUI visible and rendered; seeded RNG/range and full ellipse bounds passed, version=%ld",ege::getGraphicsVer());fclose(f);
   ege::closegraph();return 0;
 }`;
  const source=standalone?process.env.EGE_STANDALONE_FILE:path.join(workspace,'main.cpp');
