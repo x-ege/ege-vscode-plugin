@@ -12,7 +12,10 @@ const openPath=standalone?standaloneFile:workspace;
  fs.writeFileSync(path.join(userData,'User','settings.json'),JSON.stringify({'security.workspace.trust.enabled':false,'window.restoreWindows':'none','workbench.startupEditor':'none','update.mode':'none','telemetry.telemetryLevel':'off','extensions.autoUpdate':false,'extensions.autoCheckUpdates':false,'ege.mingwVariant':process.env.EGE_MINGW_VARIANT||'mingw64'}));
  console.log('Isolated VS Code host:',sandbox);
  const local=process.env.VSCODE_EXECUTABLE || (process.platform==='darwin'&&fs.existsSync('/Applications/Visual Studio Code.app/Contents/MacOS/Code')?'/Applications/Visual Studio Code.app/Contents/MacOS/Code':undefined);
- const executable=local || await downloadAndUnzipVSCode('1.151.1');
+ let executable=local || await downloadAndUnzipVSCode('1.151.1');
+ // Modern macOS distributions renamed their executable from Electron to Code.
+ if(process.platform==='darwin'&&!fs.existsSync(executable)) executable=path.join(path.dirname(executable),'Code');
+ if(!fs.existsSync(executable)) throw new Error('VS Code executable not found: '+executable);
  // test-electron.runTests currently wraps Windows executable in cmd.exe; unquoted
  // workspace paths with spaces/Unicode are split. Download through the official
  // test helper, then invoke the actual native executable with an argument vector.
