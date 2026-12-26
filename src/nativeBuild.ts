@@ -43,10 +43,12 @@ export async function runProcess(command:string,args:string[],cwd:string, log:(s
     log([command,...args].map(a=>JSON.stringify(a)).join(' ') + '\n');
     return new Promise<void>((resolve,reject) => {
         const proc = spawn(command,args,{cwd,shell:false,windowsHide:true,stdio:['ignore','pipe','pipe']});
-        proc.stdout.on('data',b=>log(b.toString()));
-        proc.stderr.on('data',b=>log(b.toString()));
+        let tail='';
+        const capture=(b:Buffer)=>{const value=b.toString();log(value);tail=(tail+value).slice(-12000);};
+        proc.stdout.on('data',capture);
+        proc.stderr.on('data',capture);
         proc.on('error', e=>reject(new Error(`Cannot run ${command}: ${e.message}. Check CMake/compiler installation and PATH.`)));
-        proc.on('close',code=>code === 0 ? resolve() : reject(new Error(`${command} exited with code ${code}. See EGE output; check native compiler and platform dependencies.`)));
+        proc.on('close',code=>code === 0 ? resolve() : reject(new Error(`${command} exited with code ${code}. See EGE output; check native compiler and platform dependencies.\n${tail}`)));
     });
 }
 export async function buildSingleNative(file:string,sdk:string,withSource:boolean,cache:string,cmake:string,generator:string,variant:string,showConsole:boolean,log:(s:string)=>void):Promise<string> {

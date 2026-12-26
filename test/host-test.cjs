@@ -78,7 +78,13 @@ int main(){
  const evidence=path.join(workspace,'native-gui-pass.txt');
  // Run generated ProcessExecution task (build dependencies included).
  if(!standalone){
- await executeTask('Configure Project (Release)',120000);
+ try {await executeTask('Configure Project (Release)',120000);}
+ catch(error) {
+   const cmake=vscode.workspace.getConfiguration('ege',vscode.Uri.file(workspace)).get('cmakePath','cmake');
+   const replay=spawnSync(cmake,['-S','.','-B','build/Release','-DCMAKE_BUILD_TYPE=Release','-DEGE_MINGW_VARIANT='+(process.env.EGE_MINGW_VARIANT||'mingw64')],{cwd:workspace,encoding:'utf8',timeout:120000});
+   console.error('Replaying identical CMake configure for diagnostics (not acceptance):', replay.stdout,replay.stderr,replay.error||'');
+   throw error;
+ }
  try {await executeTask('Build Project (Release)',mode==='source'?480000:180000);}
  catch(error) {
    const cmake=vscode.workspace.getConfiguration('ege',vscode.Uri.file(workspace)).get('cmakePath','cmake');
