@@ -1,38 +1,114 @@
-name: vscode extension ci
-
+name: Native VS Code candidate
 on:
-    push:
-      branches: [ "master" ]
-    pull_request:
-      branches:
-        - "*"
-
+  push:
+    branches: [ master ]
+  pull_request:
+  workflow_dispatch:
+concurrency:
+  group: native-vscode-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
 jobs:
-  build:
-    runs-on: ubuntu-latest
+  native:
     strategy:
+      fail-fast: false
       matrix:
-        node-version: [18.x, 22.x]
-
+        include:
+          - os: ubuntu-24.04
+            name: linux-gcc
+            cc: gcc
+            cxx: g++
+          - os: ubuntu-24.04
+            name: linux-clang
+            cc: clang
+            cxx: clang++
+          - os: macos-15-intel
+            name: macos-intel
+          - os: macos-15
+            name: macos-arm
+          - os: windows-2022
+            name: windows-msvc
+          - os: windows-2022
+            name: windows-mingw-codeblocks
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
     steps:
-    - uses: actions/checkout@v4
-
-    - name: Use Node.js
-      uses: actions/setup-node@v3
-      with:
-        node-version: ${{ matrix.node-version }}
-
-    - name: Build
-      run: |
-        if [ -f package-lock.json ]; then
-          npm ci
-        else
-          npm install
-        fi
-        npx tsc
-    - name: Install VSCE
-      if: matrix.node-version == '22.x'
-      run: npm install -g vsce
-    - name: Build VSIX
-      if: matrix.node-version == '22.x'
-      run: vsce package
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Resolve exact SDK and core pins
+        id: pin
+        shell: bash
+        run: |
+          echo "sdk=$(node -p "require('./sdk-pin.json').sdk_commit")" >> "$GITHUB_OUTPUT"
+          echo "core=$(node -p "require('./sdk-pin.json').source_commit")" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: x-ege/xege-sdk
+          ref: ${{ steps.pin.outputs.sdk }}
+          path: .candidate-sdk-checkout
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: x-ege/xege
+          ref: ${{ steps.pin.outputs.core }}
+          path: .candidate-core-checkout
+          submodules: recursive
+          persist-credentials: false
+      - name: Import verified native bundles
+        run: python scripts/import-sdk.py --sdk .candidate-sdk-checkout --core .candidate-core-checkout
+      - name: Install native Linux dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libcairo2-dev libx11-dev pkg-config xvfb xauth clang libgtk-3-0t64 libasound2t64
+      - name: Download verified fixed MinGW compiler
+        if: matrix.name == 'windows-mingw-codeblocks'
+        shell: pwsh
+        run: |
+          $url = 'https://github.com/brechtsanders/winlibs_mingw/releases/download/14.2.0posix-19.1.1-12.0.0-msvcrt-r2/winlibs-x86_64-posix-seh-gcc-14.2.0-mingw-w64msvcrt-12.0.0-r2.7z'
+          $expected = 'd365412e6f2ad53321c982919c9c679be2ae4dce3f695dc0f1e995c603649682'
+          $archive = Join-Path $env:RUNNER_TEMP 'mingw.7z'
+          Invoke-WebRequest $url -OutFile $archive
+          if ((Get-FileHash $archive -Algorithm SHA256).Hash.ToLowerInvariant() -ne $expected) { throw 'MinGW compiler archive hash mismatch' }
+          $root = Join-Path $env:RUNNER_TEMP 'ege-mingw'
+          7z x $archive "-o$root" -y
+          "$root\mingw64\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+          'CMAKE_GENERATOR=MinGW Makefiles' | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          'CC=gcc.exe' | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          'CXX=g++.exe' | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          'EGE_MINGW_VARIANT=codeblocks' | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Install extension dependencies
+        run: npm ci --ignore-scripts --registry=https://registry.npmjs.org
+      - name: Test and build extension
+        run: npm test && npm run package
+      - name: Native Linux host acceptance
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          CC: ${{ matrix.cc }}
+          CXX: ${{ matrix.cxx }}
+        run: |
+          EGE_HOST_MODE=lib xvfb-run -a node test/run-host.cjs
+          EGE_HOST_MODE=source xvfb-run -a node test/run-host.cjs
+          EGE_HOST_MODE=standalone xvfb-run -a node test/run-host.cjs
+      - name: Native macOS/Windows host acceptance
+        if: runner.os != 'Linux'
+        shell: bash
+        run: |
+          EGE_HOST_MODE=lib node test/run-host.cjs
+          EGE_HOST_MODE=source node test/run-host.cjs
+          EGE_HOST_MODE=standalone node test/run-host.cjs
+      - name: Package verified candidate VSIX
+        if: matrix.name == 'linux-gcc'
+        run: npx vsce package --no-dependencies
+      - uses: actions/upload-artifact@v4
+        if: matrix.name == 'linux-gcc'
+        with:
+          name: ege-vscode-native-candidate
+          path: '*.vsix'
+          if-no-files-found: error

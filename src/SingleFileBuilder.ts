@@ -7,14 +7,6 @@ import * as fs from "fs-extra";
 
 /// 编译单个文件
 
-export abstract class SingleFileBuilder {
-    constructor() {
-    }
-
-    abstract buildCurrentActiveFile(fileToRun: string): Promise<void>;
-    abstract release(): void;
-}
-
 export function getCppShowConsoleDefine(cppFile: string): string | undefined {
     const defineMacro = "SHOW_CONSOLE";
     const defineContent = `#define ${defineMacro}`;

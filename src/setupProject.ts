@@ -1,125 +1,65 @@
-/**
- * Author: wysaid
- * Date: 2023.12.12
- */
-
 import * as vscode from 'vscode';
 import * as fs from 'fs-extra';
 import * as path from 'path';
 import { ege } from './ege';
-import { copyDirRecursiveIfNotExist, copyIfNotExist, copyFileWithPrompt, copyDirRecursiveWithPrompt, replaceDirWithPrompt } from './utils';
-import { t, i18n } from './i18n';
+import { EGEInstaller } from './installer';
+import { CORE_COMMIT, isVerifiedSdk } from './sdk';
+import { i18n } from './i18n';
 import { DemoOptionsManager, DemoOption, DemoCategory, DemoCategoryDisplayNames } from './demoOptions';
 
-export async function setupProject(usingSource?: boolean) {
-    // Initialize demo options manager with the demos directory path
-    DemoOptionsManager.setDemosDir(path.join(__dirname, '../cmake_template/ege_demos'));
-    
-    // Get current language
-    const language = i18n.getCurrentLanguage();
-    
-    // Show demo selection dialog
-    const demoOption = await showDemoSelectionDialog(language);
-    if (!demoOption) {
-        // User cancelled
-        return;
+export async function setupProject(usingSource = false, requestedDemo?: string) {
+    const template = path.join(__dirname, '../cmake_template');
+    DemoOptionsManager.setDemosDir(path.join(template,'ege_demos'));
+    const lang=i18n.getCurrentLanguage();
+    const folders=vscode.workspace.workspaceFolders || [];
+    if(!folders.length) throw new Error('Open a workspace folder first.');
+    const selection=folders.length===1?folders[0]:await vscode.window.showWorkspaceFolderPick();
+    if(!selection) return;
+    const root=selection.uri.fsPath;
+    const chosen=requestedDemo === undefined ? await showDemoSelectionDialog(lang) :
+        DemoOptionsManager.getDemoOptions(lang).find(x=>(x.fileName || 'main.cpp')===requestedDemo);
+    if(!chosen) { if(requestedDemo!==undefined) throw new Error('Unknown demo: '+requestedDemo); return; }
+    const sdk=usingSource?path.join(__dirname,'../bundle/ege_src'):await EGEInstaller.instance().ensureInstalled(selection.uri);
+    if(usingSource && fs.readFileSync(path.join(sdk,'source-commit.txt'),'utf8').trim()!==CORE_COMMIT) throw new Error('Invalid bundled source revision.');
+    const dest=path.join(root,'ege');
+    const files: [string,string][]=[
+        [path.join(template,usingSource?'CMakeLists_src.txt':'CMakeLists_lib.txt'),'CMakeLists.txt'],
+        ...fs.readdirSync(path.join(template,'.vscode')).map(name=>[path.join(template,'.vscode',name),path.join('.vscode',name)] as [string,string])
+    ];
+    const existingCpp=fs.readdirSync(root).some(f=>/\.(cpp|cc|cxx)$/i.test(f));
+    if(!existingCpp) {
+        files.push([chosen.fileName?path.join(template,'ege_demos',chosen.fileName):path.join(template,'main.cpp'),'main.cpp']);
+        if(chosen.fileName==='graph_getimage.cpp') for(const file of ['getimage.jpg','getimage.png']) files.push([path.join(template,'ege_demos',file),file]);
+        if(chosen.fileName?.startsWith('camera_')) for(const file of ['camera_demo_screen.h','macos-camera-info.plist']) files.push([path.join(template,'ege_demos',file),file]);
     }
-    const workspaceFolders = vscode.workspace.workspaceFolders;
-
-    for (const workspaceFolder of workspaceFolders || []) {
-        const workspaceDir = workspaceFolder.uri.fsPath;
-        
-        // Handle CMakeLists.txt with content checking
-        const cmakeListsPath = `${workspaceDir}/CMakeLists.txt`;
-        const cmakeListsTemplatePath = path.join(__dirname, `../cmake_template/${usingSource ? "CMakeLists_src.txt" : "CMakeLists_lib.txt"}`);
-        
-        const cmakeResult = await copyFileWithPrompt(cmakeListsTemplatePath, cmakeListsPath, false, false, workspaceDir);
-        if (cmakeResult === 'cancelled') {
-            ege.printInfo(t('message.operationCancelled'));
-            return;
-        }
-        
-        let overwriteAll = cmakeResult === 'overwrite-all';
-        let skipAll = cmakeResult === 'skip-all';
-
-        /// 搜索一下项目目录下是否有别的 cpp 文件, 如果没有, 则拷贝 main.cpp
-        const files = fs.readdirSync(workspaceDir, { encoding: "utf-8" });
-        let hasCppFile = false;
-        for (const file of files) {
-            if (file.endsWith(".cpp")) {
-                hasCppFile = true;
-                break;
-            }
-        }
-
-        if (!hasCppFile) {
-            /// 拷贝选中的 demo 文件
-            const sourceFile = demoOption.fileName 
-                ? path.join(__dirname, `../cmake_template/ege_demos/${demoOption.fileName}`)
-                : path.join(__dirname, `../cmake_template/main.cpp`);
-            
-            const mainCppResult = await copyFileWithPrompt(sourceFile, `${workspaceDir}/main.cpp`, overwriteAll, skipAll, workspaceDir);
-            if (mainCppResult === 'cancelled') {
-                ege.printInfo(t('message.operationCancelled'));
-                return;
-            }
-            if (mainCppResult === 'overwrite-all') {
-                overwriteAll = true;
-            } else if (mainCppResult === 'skip-all') {
-                skipAll = true;
-            }
-            
-            // If the demo requires image files, copy them too
-            if (demoOption.fileName === 'graph_getimage.cpp') {
-                const demosDir = path.join(__dirname, '../cmake_template/ege_demos');
-                const imageFiles = ['getimage.jpg', 'getimage.png'];
-                for (const imgFile of imageFiles) {
-                    const imgPath = path.join(demosDir, imgFile);
-                    if (fs.existsSync(imgPath)) {
-                        const imgResult = await copyFileWithPrompt(imgPath, `${workspaceDir}/${imgFile}`, overwriteAll, skipAll, workspaceDir);
-                        if (imgResult === 'cancelled') {
-                            ege.printInfo(t('message.operationCancelled'));
-                            return;
-                        }
-                        if (imgResult === 'overwrite-all') {
-                            overwriteAll = true;
-                        } else if (imgResult === 'skip-all') {
-                            skipAll = true;
-                        }
-                    }
-                }
-            }
-        } else {
-            ege.printInfo(t('message.skipCreateMainCpp'));
-        }
-
-        // Handle .vscode directory with prompt
-        const vscodeResult = await replaceDirWithPrompt(
-            path.join(__dirname, `../cmake_template/.vscode`),
-            `${workspaceDir}/.vscode`,
-            '.vscode',
-            overwriteAll,
-            workspaceDir
-        );
-        if (!vscodeResult) {
-            ege.printInfo(t('message.operationCancelled'));
-            return;
-        }
-
-        // Handle ege directory with prompt
-        const egeDir = `${workspaceDir}/ege`;
-        const egeSrcPath = usingSource 
-            ? path.join(__dirname, "../bundle/ege_src")
-            : path.join(__dirname, "../bundle/ege_bundle");
-        
-        const egeResult = await replaceDirWithPrompt(egeSrcPath, egeDir, 'ege', overwriteAll, workspaceDir);
-        if (!egeResult) {
-            ege.printInfo(t('message.operationCancelled'));
-            return;
-        }
+    // Never stash or modify Git automatically. Preserve all replaced files in a local backup;
+    // unrelated workspace settings and sources are untouched.
+    const oldSdk=fs.existsSync(dest);
+    const sameSdk=oldSdk && (usingSource ? fs.existsSync(path.join(dest,'source-commit.txt'))&&fs.existsSync(path.join(dest,'src'))&&fs.readFileSync(path.join(dest,'source-commit.txt'),'utf8').trim()===CORE_COMMIT : isVerifiedSdk(dest));
+    for (const [,rel] of files) {
+        const file=path.join(root,rel);
+        if(fs.existsSync(file) && !fs.lstatSync(file).isFile()) throw new Error('Not a regular file: '+file);
+        const parent=path.dirname(file);
+        if(fs.existsSync(parent) && fs.lstatSync(parent).isSymbolicLink()) throw new Error('Refusing to overwrite a linked workspace directory: '+parent);
     }
-
-    ege.getOutputChannel().show();
+    if(oldSdk && fs.lstatSync(dest).isSymbolicLink()) throw new Error('Refusing to replace linked EGE directory: '+dest);
+    const changed=files.filter(([src,rel])=>!fs.existsSync(path.join(root,rel))||!fs.readFileSync(src).equals(fs.readFileSync(path.join(root,rel))));
+    const conflicts=changed.filter(([,rel])=>fs.existsSync(path.join(root,rel)));
+    if(conflicts.length || (oldSdk&&!sameSdk)) {
+        const choice=await vscode.window.showWarningMessage('Replace EGE template files / SDK? Existing files will be backed up. '+conflicts.map(([,rel])=>rel).join(', ')+(oldSdk&&!sameSdk?', ege/':''),{modal:true},'Back up and replace');
+        if(choice!=='Back up and replace') return;
+    }
+    const backup=path.join(root,'.ege-backup',String(Date.now()));
+    if(conflicts.length) for(const [,rel] of conflicts) await fs.copy(path.join(root,rel),path.join(backup,rel));
+    if(oldSdk&&!sameSdk) await fs.move(dest,path.join(backup,'ege'));
+    if(!sameSdk) await fs.copy(sdk,dest);
+    for(const [src,rel] of changed) await fs.copy(src,path.join(root,rel));
+    // Existing custom .gitignore is untouched; avoid replacing unrelated user files.
+    const ignore=path.join(root,'.gitignore');
+    if(!fs.existsSync(ignore)) await fs.copy(path.join(template,'.gitignore'),ignore);
+    if(fs.existsSync(backup)) ege.printInfo('Previous project files: '+backup);
+    ege.printInfo('Native XEGE workspace ready: '+root);
+    return root;
 }
 
 /**

@@ -17,7 +17,8 @@
 		"allowJs": true,
 		"alwaysStrict": true
 	},
-	"exclude": [
+	"include": ["src/**/*.ts"],
+    "exclude": [
 		"node_modules",
 		"./dist",
 		"webpack.config.js"

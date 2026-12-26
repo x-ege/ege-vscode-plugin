@@ -179,18 +179,6 @@ check_dependencies() {
     fi
     success "npm: $(npm --version)"
 
-    # Check vsce
-    if ! command -v vsce &>/dev/null; then
-        warning "vsce is not installed. Installing..."
-        npm install -g @vscode/vsce
-    fi
-
-    if ! command -v vsce &>/dev/null; then
-        error "Failed to install vsce. Please run: npm install -g @vscode/vsce"
-        exit 1
-    fi
-    success "vsce: $(vsce --version)"
-
     # Check git (required for publish)
     if [ "$TASK" = "publish" ]; then
         if ! command -v git &>/dev/null; then
@@ -206,7 +194,7 @@ do_build() {
     # Install dependencies
     if [ "$SKIP_INSTALL" = false ]; then
         info "Installing dependencies..."
-        npm install
+        npm ci --ignore-scripts
         success "Dependencies installed"
     else
         info "Skipping npm install (--skip-install)"
@@ -219,7 +207,7 @@ do_build() {
 
     # Build and package
     info "Building and packaging extension..."
-    vsce package
+    npx --no-install vsce package --no-dependencies
     success "Extension packaged"
 
     # Find the generated .vsix file
@@ -428,9 +416,9 @@ do_publish() {
         info "Publishing to VS Code Marketplace..."
 
         if [ "$PRE_RELEASE" = true ]; then
-            vsce publish --pre-release --packagePath "$VSIX_FILE"
+            npx --no-install vsce publish --pre-release --packagePath "$VSIX_FILE"
         else
-            vsce publish --packagePath "$VSIX_FILE"
+            npx --no-install vsce publish --packagePath "$VSIX_FILE"
         fi
 
         success "Published to VS Code Marketplace!"

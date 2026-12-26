@@ -1,0 +1,25 @@
+// Dependency-free Mac acceptance using exactly the VSIX installed into disposable profile.
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path'),cp=require('node:child_process');
+const assert=require('node:assert/strict');
+const vsix=path.resolve(process.argv[2]||'');
+assert.ok(fs.statSync(vsix).isFile());
+const mode=process.argv[3]||'lib';
+const sandbox=fs.mkdtempSync(path.join(os.tmpdir(),'ege-vsix-native-host-'));
+const workspace=path.join(sandbox,'XEGE 中文 space - '+mode);fs.mkdirSync(workspace);
+const standalone=mode==='standalone';const standaloneFile=path.join(workspace,'单文件 main.cpp');if(standalone)fs.writeFileSync(standaloneFile,'// test source\n');
+const openPath=standalone?standaloneFile:workspace;
+const userData=path.join(sandbox,'user-data'),extensions=path.join(sandbox,'extensions');fs.mkdirSync(path.join(userData,'User'),{recursive:true});
+fs.writeFileSync(path.join(userData,'User','settings.json'),JSON.stringify({'security.workspace.trust.enabled':false,'window.restoreWindows':'none','workbench.startupEditor':'none','update.mode':'none','telemetry.telemetryLevel':'off','extensions.autoUpdate':false,'extensions.autoCheckUpdates':false}));
+const app='/Applications/Visual Studio Code.app/Contents';
+const cli=path.join(app,'Resources/app/bin/code');
+const executable=path.join(app,'MacOS/Code');
+const profile=['--user-data-dir',userData,'--extensions-dir',extensions];
+console.log('Isolated installed VSIX profile',sandbox);
+let install=cp.spawnSync(cli,[...profile,'--install-extension',vsix,'--force'],{stdio:'inherit',env:{...process.env}});
+assert.equal(install.status,0,'VSIX install failed');
+const installed=fs.readdirSync(extensions).find(x=>/^wysaid\.ege-1\.2\.0/.test(x));assert.ok(installed,'VSIX not installed in isolated profile');
+const extension=path.join(extensions,installed);
+console.log('Installed extension',extension);
+const result=cp.spawnSync(executable,[openPath,...profile,'--extensionDevelopmentPath='+extension,'--extensionTestsPath='+path.join(__dirname,'host-test.cjs'),'--disable-extensions','--disable-workspace-trust','--skip-welcome','--skip-release-notes','--disable-telemetry','--disable-updates'],{stdio:'inherit',env:{...process.env,EGE_HOST_MODE:mode,EGE_STANDALONE_FILE:standaloneFile,EGE_MACOS_TEST_NO_ACTIVATE:'1'},timeout:600000});
+if(result.error)throw result.error;
+assert.equal(result.status,0,'Installed VSIX host failed');
