@@ -2,12 +2,25 @@
 const vscode=require('vscode'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const {execFileSync}=require('node:child_process');
 function waitForFile(file,timeout=30000){return new Promise((resolve,reject)=>{let i=setInterval(()=>{if(fs.existsSync(file)){clearInterval(i);clearTimeout(t);resolve();}},100);let t=setTimeout(()=>{clearInterval(i);reject(new Error('Missing GUI evidence '+file));},timeout);});}
-async function executeTask(label) {
+async function executeTask(label,timeout=180000) {
  let task; for(let i=0;i<30&&!task;i++){const tasks=await vscode.tasks.fetchTasks();task=tasks.find(t=>t.name===label);if(!task)await new Promise(r=>setTimeout(r,250));} assert.ok(task,'Task not found: '+label);
+ console.log('EXECUTE TASK',label,JSON.stringify(task.execution));
  await new Promise(async(resolve,reject)=>{
-  let execution; const dispose=vscode.tasks.onDidEndTaskProcess(e=>{if(execution&&e.execution===execution){clearTimeout(timer);dispose.dispose();e.exitCode===0?resolve():reject(new Error(label+' exit '+e.exitCode));}});
-  const timer=setTimeout(()=>{dispose.dispose();execution?.terminate();reject(new Error(label+' timeout'));},600000);
-  try{execution=await vscode.tasks.executeTask(task);}catch(e){clearTimeout(timer);dispose.dispose();reject(e);}
+  let execution,settled=false,timer;const disposables=[];
+  const finish=(error)=>{if(settled)return;settled=true;clearTimeout(timer);for(const d of disposables)d.dispose();error?reject(error):resolve();};
+  disposables.push(vscode.tasks.onDidStartTask(e=>console.log('TASK START',e.execution.task.name)));
+  disposables.push(vscode.tasks.onDidStartTaskProcess(e=>console.log('TASK PROCESS START',e.execution.task.name,e.processId)));
+  disposables.push(vscode.tasks.onDidEndTaskProcess(e=>{
+   console.log('TASK PROCESS END',e.execution.task.name,e.exitCode);
+   if(e.exitCode!==0)finish(new Error(e.execution.task.name+' exit '+e.exitCode));
+   else if(execution&&e.execution===execution)finish();
+  }));
+  disposables.push(vscode.tasks.onDidEndTask(e=>{
+   console.log('TASK END',e.execution.task.name);
+   if(execution&&e.execution===execution&&!settled)setTimeout(()=>finish(new Error(label+' ended without a process exit event')),1000);
+  }));
+  timer=setTimeout(()=>{execution?.terminate();finish(new Error(label+' timeout'));},timeout);
+  try{execution=await vscode.tasks.executeTask(task);}catch(e){finish(e);}
  });
 }
 exports.run=async()=>{
@@ -15,6 +28,7 @@ exports.run=async()=>{
  const standalone=mode==='standalone';
  if(!standalone) {for(let i=0;i<40&&!vscode.workspace.workspaceFolders?.length;i++)await new Promise(r=>setTimeout(r,250));assert.ok(vscode.workspace.workspaceFolders?.length,'VS Code launched without the requested workspace');}
  const workspace=standalone?path.dirname(process.env.EGE_STANDALONE_FILE):vscode.workspace.workspaceFolders[0].uri.fsPath;
+ console.log('EGE HOST WORKSPACE',mode,workspace,process.platform,process.arch);
  const extension=vscode.extensions.getExtension('wysaid.ege');assert.ok(extension);await extension.activate();
  if(!standalone){
  const result=await vscode.commands.executeCommand(mode==='source'?'ege.setupProjectWithEgeSrc':'ege.setupProject',mode==='camera'?'camera_base.cpp':'main.cpp');
@@ -63,7 +77,10 @@ int main(){
  fs.writeFileSync(source,fixture);
  const evidence=path.join(workspace,'native-gui-pass.txt');
  // Run generated ProcessExecution task (build dependencies included).
- if(!standalone){await executeTask('Run Project (Release)');
+ if(!standalone){
+ await executeTask('Configure Project (Release)',120000);
+ await executeTask('Build Project (Release)',mode==='source'?480000:180000);
+ await executeTask('Run Project (Release)',mode==='source'?480000:180000);
  assert.match(fs.readFileSync(evidence,'utf8'),/version=261200/);
  fs.unlinkSync(evidence); }
  const binary=await vscode.commands.executeCommand('ege.buildAndRunCurrentFile',vscode.Uri.file(source));
