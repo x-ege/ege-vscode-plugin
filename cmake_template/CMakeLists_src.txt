@@ -3,6 +3,13 @@ if(APPLE AND NOT CMAKE_OSX_DEPLOYMENT_TARGET)
     set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS version")
 endif()
 project(ege-demo LANGUAGES C CXX)
+# mingw32-make invokes CMake with ANSI-mangled UTF-8 paths on Windows.
+# Ninja is the native Unicode-capable generator for MinGW projects.
+if(WIN32 AND MINGW AND CMAKE_GENERATOR STREQUAL "MinGW Makefiles" AND
+   CMAKE_CURRENT_SOURCE_DIR MATCHES "[^ -~]")
+    message(FATAL_ERROR "MinGW Makefiles cannot reliably handle Unicode paths. Use CMAKE_GENERATOR=Ninja, CC=gcc, CXX=g++, and a fresh build directory.")
+endif()
+
 set(EGE_BUILD_TEST OFF CACHE BOOL "")
 set(EGE_BUILD_DEMO OFF CACHE BOOL "")
 set(EGE_BUILD_TEMP OFF CACHE BOOL "")

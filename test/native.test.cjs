@@ -1,7 +1,7 @@
 const test=require('node:test'),assert=require('node:assert/strict'),path=require('node:path'),fs=require('node:fs');
 const root=path.resolve(__dirname,'..');
 const { verifySdk, SDK_VERSION, CORE_COMMIT, SDK_SHA256 }=require('../dist/sdk.js');
-const { singleFileCMake,cmakeQuote,buildKey }=require('../dist/nativeBuild.js');
+const { singleFileCMake,cmakeQuote,buildKey,WINDOWS_RUN_ARGS }=require('../dist/nativeBuild.js');
 test('pinned bundled payload and source version',()=>{
  assert.equal(SDK_VERSION,'26.12.0');assert.match(SDK_SHA256,/^[a-f0-9]{64}$/);
  verifySdk(path.join(root,'bundle/ege_bundle'));
@@ -15,7 +15,7 @@ test('native project templates and run tasks avoid Wine and cross-compilers',()=
  }
  const tasks=JSON.parse(fs.readFileSync(path.join(root,'cmake_template/.vscode/tasks.json'),'utf8')).tasks;
  for(const t of tasks) assert.equal(t.type,'process');
- assert.ok(tasks.some(t=>t.label==='Run Project (Release)'&&t.command.endsWith('/ege-demo')&&t.windows.command.endsWith('/ege-demo.exe')));
+ assert.ok(tasks.some(t=>t.label==='Run Project (Release)'&&t.command.endsWith('/ege-demo')&&t.windows.command==='powershell.exe'&&t.windows.options.env.EGE_NATIVE_PROGRAM.endsWith('/ege-demo.exe')&&JSON.stringify(t.windows.args)===JSON.stringify(WINDOWS_RUN_ARGS)));
 });
 test('CMake path bracket arguments protect spaces, Chinese, dollar and bracket syntax',()=>{
  assert.equal(cmakeQuote('C:\\目录 空间\\main.cpp'),'[=[C:/目录 空间/main.cpp]=]');

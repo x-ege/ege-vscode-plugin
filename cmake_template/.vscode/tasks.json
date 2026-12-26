@@ -65,7 +65,19 @@
       ],
       "dependsOrder": "sequence",
       "windows": {
-        "command": "${workspaceFolder}/build/Debug/bin/Debug/ege-demo.exe"
+        "command": "powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-Command",
+          "$exe = $env:EGE_NATIVE_PROGRAM; if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'Native executable missing' }; $p = Start-Process -FilePath $exe -WorkingDirectory (Get-Location).Path -NoNewWindow -Wait -PassThru; exit $p.ExitCode"
+        ],
+        "options": {
+          "cwd": "${workspaceFolder}",
+          "env": {
+            "EGE_NATIVE_PROGRAM": "${workspaceFolder}/build/Debug/bin/Debug/ege-demo.exe"
+          }
+        }
       }
     },
     {
@@ -153,7 +165,19 @@
       ],
       "dependsOrder": "sequence",
       "windows": {
-        "command": "${workspaceFolder}/build/Release/bin/Release/ege-demo.exe"
+        "command": "powershell.exe",
+        "args": [
+          "-NoProfile",
+          "-NonInteractive",
+          "-Command",
+          "$exe = $env:EGE_NATIVE_PROGRAM; if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'Native executable missing' }; $p = Start-Process -FilePath $exe -WorkingDirectory (Get-Location).Path -NoNewWindow -Wait -PassThru; exit $p.ExitCode"
+        ],
+        "options": {
+          "cwd": "${workspaceFolder}",
+          "env": {
+            "EGE_NATIVE_PROGRAM": "${workspaceFolder}/build/Release/bin/Release/ege-demo.exe"
+          }
+        }
       }
     },
     {

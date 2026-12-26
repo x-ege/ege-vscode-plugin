@@ -4,7 +4,7 @@ import * as path from 'path';
 import { EGEInstaller } from './installer';
 import { isVerifiedSdk, CORE_COMMIT } from './sdk';
 import { getCppShowConsoleDefine } from './SingleFileBuilder';
-import { buildSingleNative } from './nativeBuild';
+import { buildSingleNative, WINDOWS_RUN_ARGS } from './nativeBuild';
 import { ege } from './ege';
 
 const building = new Set<string>();
@@ -40,14 +40,18 @@ export async function buildCurrentActiveFile(file:string) {
         ege.getOutputChannel().show(true);
         const prev=running.get(file); if(prev) { prev.terminate(); running.delete(file); }
         const binary=await buildSingleNative(file,sdk,withSource,cache,cmake,generator,cfg.get<string>('mingwVariant','mingw64'),!!getCppShowConsoleDefine(file),log);
+        const windows=process.platform==='win32';
+        const executable=windows?'powershell.exe':binary;
+        const args=windows?WINDOWS_RUN_ARGS:[];
+        const env=windows?{EGE_NATIVE_PROGRAM:binary}:undefined;
         if(workspace) {
-            const task=new vscode.Task({type:'ege-native-single',file},workspace,'Run EGE native file','EGE',new vscode.ProcessExecution(binary,[],{cwd:path.dirname(file)}),[]);
+            const task=new vscode.Task({type:'ege-native-single',file},workspace,'Run EGE native file','EGE',new vscode.ProcessExecution(executable,args,{cwd:path.dirname(file),env}),[]);
             running.set(file,await vscode.tasks.executeTask(task));
         } else {
             // VS Code task execution requires a workspace; a loose file runs as the
             // terminal's executable directly, preserving stdin and avoiding shell quoting.
             terminals.get(file)?.dispose();
-            const terminal=vscode.window.createTerminal({name:'EGE native file',shellPath:binary,shellArgs:[],cwd:path.dirname(file)});
+            const terminal=vscode.window.createTerminal({name:'EGE native file',shellPath:executable,shellArgs:args,cwd:path.dirname(file),env});
             terminals.set(file,terminal);
             terminal.show(true);
         }

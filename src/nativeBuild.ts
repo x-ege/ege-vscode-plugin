@@ -4,6 +4,13 @@ import * as path from 'path';
 import * as crypto from 'crypto';
 import { spawn } from 'child_process';
 
+// Windows ConPTY/task runners do not reliably emit process events when a GUI
+// subsystem executable is used as the PTY's root process. Launch the actual
+// executable through a console PowerShell process and wait for its native exit.
+// The executable path is passed only as an environment value, not script text.
+export const WINDOWS_RUN_SCRIPT = "$exe = $env:EGE_NATIVE_PROGRAM; if (-not (Test-Path -LiteralPath $exe -PathType Leaf)) { throw 'Native executable missing' }; $p = Start-Process -FilePath $exe -WorkingDirectory (Get-Location).Path -NoNewWindow -Wait -PassThru; exit $p.ExitCode";
+export const WINDOWS_RUN_ARGS = ['-NoProfile','-NonInteractive','-Command',WINDOWS_RUN_SCRIPT];
+
 export function cmakeQuote(value: string): string {
     // CMake bracket arguments prevent expansion of $, semicolons and path spaces.
     let eq = '=';
@@ -47,6 +54,9 @@ export async function buildSingleNative(file:string,sdk:string,withSource:boolea
     await fs.ensureDir(dir);
     const definition=singleFileCMake(file,sdk,withSource,showConsole);
     await fs.writeFile(path.join(dir,'CMakeLists.txt'), definition);
+    if(process.platform==='win32' && generator==='MinGW Makefiles' && /[^ -~]/.test(file+sdk+cache)) {
+        throw new Error('MinGW Makefiles cannot reliably handle Unicode paths. Set CMAKE_GENERATOR=Ninja, CC=gcc and CXX=g++ or choose the Ninja generator with matching compiler environment.');
+    }
     const args=['-S',dir,'-B',path.join(dir,'build'),'-DCMAKE_BUILD_TYPE=Release','-DEGE_MINGW_VARIANT='+variant];
     if(generator) args.push('-G',generator);
     await runProcess(cmake,args,dir,log);

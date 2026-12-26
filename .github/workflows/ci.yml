@@ -78,7 +78,9 @@ jobs:
           $root = Join-Path $env:RUNNER_TEMP 'ege-mingw'
           7z x $archive "-o$root" -y
           "$root\mingw64\bin" | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
-          'CMAKE_GENERATOR=MinGW Makefiles' | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          'CMAKE_GENERATOR=Ninja' | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          'CC=gcc.exe' | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          'CXX=g++.exe' | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
           'EGE_MINGW_VARIANT=codeblocks' | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       - name: Install extension dependencies
         run: npm ci --ignore-scripts --registry=https://registry.npmjs.org
