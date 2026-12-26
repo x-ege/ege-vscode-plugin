@@ -16,6 +16,31 @@ jobs:
     steps:
     - uses: actions/checkout@v4
 
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.13'
+    - name: Resolve exact SDK and core pins
+      id: pin
+      shell: bash
+      run: |
+        echo "sdk=$(node -p "require('./sdk-pin.json').sdk_commit")" >> "$GITHUB_OUTPUT"
+        echo "core=$(node -p "require('./sdk-pin.json').source_commit")" >> "$GITHUB_OUTPUT"
+    - uses: actions/checkout@v4
+      with:
+        repository: x-ege/xege-sdk
+        ref: ${{ steps.pin.outputs.sdk }}
+        path: .candidate-sdk-checkout
+        persist-credentials: false
+    - uses: actions/checkout@v4
+      with:
+        repository: x-ege/xege
+        ref: ${{ steps.pin.outputs.core }}
+        path: .candidate-core-checkout
+        submodules: recursive
+        persist-credentials: false
+    - name: Import verified native bundles
+      run: python scripts/import-sdk.py --sdk .candidate-sdk-checkout --core .candidate-core-checkout
+
     - name: Determine trigger type
       id: trigger_type
       run: |
@@ -105,16 +130,16 @@ jobs:
         node-version: 22.x
 
     - name: Install dependencies
-      run: npm install
+      run: npm ci --ignore-scripts --registry=https://registry.npmjs.org
 
     - name: Build
       run: npx tsc
 
     - name: Install VSCE
-      run: npm install -g @vscode/vsce
+      run: npx vsce --version
 
     - name: Build VSIX
-      run: vsce package
+      run: npx vsce package --no-dependencies
 
     - name: Check if version exists in VS Code Marketplace
       id: check_marketplace
@@ -158,10 +183,10 @@ jobs:
         set +e  # Don't exit on error
         if [ "${{ steps.validate_tag.outputs.is_stable_release }}" == "true" ]; then
           echo "Publishing as stable release to VS Code Marketplace..."
-          vsce publish -p $VSCE_PAT 2>&1 | tee publish_output.txt
+          npx --no-install vsce publish --packagePath "ege-${{ steps.extract_version.outputs.version }}.vsix" -p "$VSCE_PAT" 2>&1 | tee publish_output.txt
         else
           echo "Publishing as pre-release to VS Code Marketplace..."
-          vsce publish --pre-release -p $VSCE_PAT 2>&1 | tee publish_output.txt
+          npx --no-install vsce publish --pre-release --packagePath "ege-${{ steps.extract_version.outputs.version }}.vsix" -p "$VSCE_PAT" 2>&1 | tee publish_output.txt
         fi
         echo "exit_code=${PIPESTATUS[0]}" >> $GITHUB_OUTPUT
         exit ${PIPESTATUS[0]}

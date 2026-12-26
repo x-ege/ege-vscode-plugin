@@ -1,7 +1,15 @@
 node_modules/
 build/
 *.vsix
-package-lock.json
 /dist
 /out
 _codeql_detected_source_root
+bundle/ege_bundle/
+bundle/ege_src/
+cmake_template/ege_demos/
+.vscode-test/
+.candidate-sdk-checkout/
+.candidate-core-checkout/
+host-*.log
+
+package-*.log

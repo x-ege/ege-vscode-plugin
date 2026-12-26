@@ -1,13 +1,13 @@
 {
-	"command.setupProject": "EGE: Setup with this project",
-	"command.setupProjectWithSource": "EGE: Setup ege project with EGE source code in current workspace",
-	"command.setupGlobal": "EGE: Setup in global scope",
-	"command.cleanupCaches": "EGE: Cleanup caches",
-	"command.openCacheDir": "EGE: Open cache dir",
-	"command.buildAndRunCurrentFile": "EGE: Build and run current file",
-	"title.egeConfiguration": "ege configuration",
-	"config.updateUrl.description": "An url to get latest version of EGE (default: https://xege.org/download/ege-latest-version)",
-	"config.showEditorContextMenu.description": "Show 'ege' in editor context menu",
-	"config.explorerContextMenu.description": "Show 'ege' in explorer context menu",
-	"config.downloadFromOfficial.description": "Download EGE from official website (https://xege.org) instead of using the builtin version. Enable this option only if you need the latest version from the official website."
+  "command.setupProject": "EGE: Setup with this project",
+  "command.setupProjectWithSource": "EGE: Setup ege project with EGE source code in current workspace",
+  "command.setupGlobal": "EGE: Install verified SDK into extension cache",
+  "command.cleanupCaches": "EGE: Cleanup caches",
+  "command.openCacheDir": "EGE: Open cache dir",
+  "command.buildAndRunCurrentFile": "EGE: Build and run current file",
+  "title.egeConfiguration": "ege configuration",
+  "config.updateUrl.description": "Legacy latest-version endpoint (retained for configuration compatibility, not used by the native SDK).",
+  "config.showEditorContextMenu.description": "Show 'ege' in editor context menu",
+  "config.explorerContextMenu.description": "Show 'ege' in explorer context menu",
+  "config.downloadFromOfficial.description": "Download the same pinned native SDK ZIP instead of the bundled copy; SHA256 is mandatory. Keep disabled until the candidate is published."
 }

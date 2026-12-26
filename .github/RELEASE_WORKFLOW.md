@@ -137,7 +137,7 @@ The workflow requires the following GitHub secret:
 3. **Extract Version** - Extracts numeric version from tag (for release tags only)
 4. **Check Version Consistency** - Validates tag version matches package.json (only for actual tags)
 5. **Setup Node.js** - Installs Node.js 22.x environment
-6. **Install Dependencies** - Runs `npm install`
+6. **Install Dependencies** - Runs `npm ci --ignore-scripts`
 7. **Build** - Compiles TypeScript to JavaScript with `npx tsc`
 8. **Install VSCE** - Installs VS Code Extension packaging tool
 9. **Build VSIX** - Creates the extension package
@@ -202,3 +202,5 @@ The workflow requires the following GitHub secret:
 - `dev`
 - `test`
 - `1.0` (incomplete version)
+
+Native 26.12 builds first require the exact SDK/core/ccap checkouts from sdk-pin.json and scripts/import-sdk.py. The build consumes pinned local dependencies and packages the generated native bundles only. Candidate branch CI does not publish.

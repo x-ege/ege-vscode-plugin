@@ -1,0 +1,57 @@
+// Shared, argument-vector based native CMake execution. No shell quoting or Wine.
+import * as fs from 'fs-extra';
+import * as path from 'path';
+import * as crypto from 'crypto';
+import { spawn } from 'child_process';
+
+export function cmakeQuote(value: string): string {
+    // CMake bracket arguments prevent expansion of $, semicolons and path spaces.
+    let eq = '=';
+    while (value.includes(']' + eq + ']')) eq += '=';
+    return '[' + eq + '[' + value.replace(/\\/g, '/') + ']' + eq + ']';
+}
+export function buildKey(file: string, sdk: string, generator: string): string {
+    return crypto.createHash('sha256').update(JSON.stringify([file,sdk,generator])).digest('hex').slice(0,24);
+}
+export function singleFileCMake(file: string, sdk: string, withSource: boolean, showConsole: boolean): string {
+    return `cmake_minimum_required(VERSION 3.13)
+if(APPLE AND NOT CMAKE_OSX_DEPLOYMENT_TARGET)
+    set(CMAKE_OSX_DEPLOYMENT_TARGET "11.0" CACHE STRING "Minimum macOS version")
+endif()
+project(ege_single LANGUAGES C CXX)
+${withSource ? 'set(EGE_BUILD_TEST OFF CACHE BOOL "")\nset(EGE_BUILD_DEMO OFF CACHE BOOL "")\nset(EGE_BUILD_TEMP OFF CACHE BOOL "")\nadd_subdirectory(' + cmakeQuote(sdk) + ' ege-source-build)' : 'include(' + cmakeQuote(path.join(sdk,'cmake/EgeSDK.cmake')) + ')'}
+add_executable(ege-single ${cmakeQuote(file)})
+target_link_libraries(ege-single PRIVATE ${withSource ? 'xege' : 'EGE::EGE'})
+target_compile_features(ege-single PRIVATE cxx_std_17)
+if(WIN32)
+    target_compile_definitions(ege-single PRIVATE NOMINMAX${showConsole ? ' SHOW_CONSOLE' : ''})
+endif()
+if(MSVC)
+    target_compile_options(ege-single PRIVATE /utf-8)
+endif()
+set_target_properties(ege-single PROPERTIES RUNTIME_OUTPUT_DIRECTORY "\${CMAKE_BINARY_DIR}/bin/$<CONFIG>")
+`;
+}
+export async function runProcess(command:string,args:string[],cwd:string, log:(s:string)=>void) {
+    log([command,...args].map(a=>JSON.stringify(a)).join(' ') + '\n');
+    return new Promise<void>((resolve,reject) => {
+        const proc = spawn(command,args,{cwd,shell:false,windowsHide:true,stdio:['ignore','pipe','pipe']});
+        proc.stdout.on('data',b=>log(b.toString()));
+        proc.stderr.on('data',b=>log(b.toString()));
+        proc.on('error', e=>reject(new Error(`Cannot run ${command}: ${e.message}. Check CMake/compiler installation and PATH.`)));
+        proc.on('close',code=>code === 0 ? resolve() : reject(new Error(`${command} exited with code ${code}. See EGE output; check native compiler and platform dependencies.`)));
+    });
+}
+export async function buildSingleNative(file:string,sdk:string,withSource:boolean,cache:string,cmake:string,generator:string,variant:string,showConsole:boolean,log:(s:string)=>void):Promise<string> {
+    const dir=path.join(cache,buildKey(file,sdk,generator+":"+variant));
+    await fs.ensureDir(dir);
+    const definition=singleFileCMake(file,sdk,withSource,showConsole);
+    await fs.writeFile(path.join(dir,'CMakeLists.txt'), definition);
+    const args=['-S',dir,'-B',path.join(dir,'build'),'-DCMAKE_BUILD_TYPE=Release','-DEGE_MINGW_VARIANT='+variant];
+    if(generator) args.push('-G',generator);
+    await runProcess(cmake,args,dir,log);
+    await runProcess(cmake,['--build',path.join(dir,'build'),'--config','Release','--parallel','2'],dir,log);
+    const program=path.join(dir,'build','bin','Release','ege-single'+(process.platform==='win32'?'.exe':''));
+    if(!fs.existsSync(program)) throw new Error('Native executable missing: ' + program);
+    return program;
+}

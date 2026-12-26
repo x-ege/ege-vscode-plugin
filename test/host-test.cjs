@@ -1,0 +1,76 @@
+// Invoked inside a fresh VS Code Extension Host; calls real registered commands and tasks.
+const vscode=require('vscode'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const {execFileSync}=require('node:child_process');
+function waitForFile(file,timeout=30000){return new Promise((resolve,reject)=>{let i=setInterval(()=>{if(fs.existsSync(file)){clearInterval(i);clearTimeout(t);resolve();}},100);let t=setTimeout(()=>{clearInterval(i);reject(new Error('Missing GUI evidence '+file));},timeout);});}
+async function executeTask(label) {
+ let task; for(let i=0;i<30&&!task;i++){const tasks=await vscode.tasks.fetchTasks();task=tasks.find(t=>t.name===label);if(!task)await new Promise(r=>setTimeout(r,250));} assert.ok(task,'Task not found: '+label);
+ await new Promise(async(resolve,reject)=>{
+  let execution; const dispose=vscode.tasks.onDidEndTaskProcess(e=>{if(execution&&e.execution===execution){clearTimeout(timer);dispose.dispose();e.exitCode===0?resolve():reject(new Error(label+' exit '+e.exitCode));}});
+  const timer=setTimeout(()=>{dispose.dispose();execution?.terminate();reject(new Error(label+' timeout'));},600000);
+  try{execution=await vscode.tasks.executeTask(task);}catch(e){clearTimeout(timer);dispose.dispose();reject(e);}
+ });
+}
+exports.run=async()=>{
+ const mode=process.env.EGE_HOST_MODE || 'lib';
+ const standalone=mode==='standalone';
+ const workspace=standalone?path.dirname(process.env.EGE_STANDALONE_FILE):vscode.workspace.workspaceFolders[0].uri.fsPath;
+ const extension=vscode.extensions.getExtension('wysaid.ege');assert.ok(extension);await extension.activate();
+ if(!standalone){
+ const result=await vscode.commands.executeCommand(mode==='source'?'ege.setupProjectWithEgeSrc':'ege.setupProject',mode==='camera'?'camera_base.cpp':'main.cpp');
+ assert.equal(result,workspace);
+ assert.ok(fs.existsSync(path.join(workspace,'main.cpp')));
+ assert.ok(fs.existsSync(path.join(workspace,'ege','include','graphics.h')));
+ if(mode==='camera') {
+  assert.ok(fs.existsSync(path.join(workspace,'camera_demo_screen.h')));
+  await executeTask('Build Project (Release)');
+  console.log('EGE HOST PASS camera compile only',process.platform,process.arch);return;
+ }
+ }
+ // Test actual native window mapping, renderer output, and lifecycle without camera/recording.
+ // The program owns its window and closes it, no desktop automation or permission changes.
+ const fixture=`#include <graphics.h>
+#include <cstdio>
+#include <cstdint>
+#if defined(__APPLE__)
+#include <objc/message.h>
+#include <objc/runtime.h>
+#elif defined(__linux__)
+#include <X11/Xlib.h>
+#endif
+int main(){
+  ege::randomize(5489); if(ege::random(0)!=3499211612u)return 6;
+  ege::randomize(5489); bool sawLarge=false; for(int i=0;i<32;i++){double f=ege::randomf();if(f<0||f>=1)return 7; if(f>0.5)sawLarge=true;} if(!sawLarge)return 8;
+  ege::randomize(1234); bool sawNonzero=false;for(int i=0;i<64;i++){unsigned n=ege::random(100);if(n>=100)return 9;if(n>0)sawNonzero=true;}if(!sawNonzero)return 10;
+  ege::initgraph(160,100,ege::INIT_DEFAULT|ege::INIT_NOFORCEEXIT);
+  ege::setbkcolor(ege::BLACK);ege::cleardevice();ege::setfillcolor(EGERGB(51,102,153));ege::bar(4,4,20,20);ege::flushwindow();
+  ege::delay_ms(150);
+  auto h=ege::getHWnd();if(!h)return 2;
+  bool visible=true;
+#if defined(_WIN32)
+  visible=IsWindowVisible(h)!=0;
+#elif defined(__APPLE__)
+  visible=((bool(*)(id,SEL))objc_msgSend)((id)h,sel_registerName("isVisible"));
+#elif defined(__linux__)
+  Display*d=XOpenDisplay(nullptr);if(!d)return 3;XWindowAttributes a{};visible=XGetWindowAttributes(d,(Window)(uintptr_t)h,&a)&&a.map_state==IsViewable;XCloseDisplay(d);
+#endif
+  if(!visible || (ege::getpixel(12,12)&0xffffffu)!=(EGERGB(51,102,153)&0xffffffu)) return 4;
+  ege::delay_ms(800);
+  FILE*f=fopen("native-gui-pass.txt","w");if(!f)return 5;fprintf(f,"native GUI visible and rendered; seeded RNG/range passed, version=%ld",ege::getGraphicsVer());fclose(f);
+  ege::closegraph();return 0;
+}`;
+ const source=standalone?process.env.EGE_STANDALONE_FILE:path.join(workspace,'main.cpp');
+ fs.writeFileSync(source,fixture);
+ const evidence=path.join(workspace,'native-gui-pass.txt');
+ // Run generated ProcessExecution task (build dependencies included).
+ if(!standalone){await executeTask('Run Project (Release)');
+ assert.match(fs.readFileSync(evidence,'utf8'),/version=261200/);
+ fs.unlinkSync(evidence); }
+ const binary=await vscode.commands.executeCommand('ege.buildAndRunCurrentFile',vscode.Uri.file(source));
+ assert.ok(binary && fs.existsSync(binary));
+ await waitForFile(evidence);
+ assert.match(fs.readFileSync(evidence,'utf8'),/version=261200/);
+ if(process.platform==='darwin') {
+  const output=execFileSync('file',[binary],{encoding:'utf8'});assert.match(output,/Mach-O/);assert.match(output,process.arch==='arm64'?/arm64/:/x86_64/);
+ } else if(process.platform==='linux') assert.match(execFileSync('file',[binary],{encoding:'utf8'}),/ELF/);
+ console.log('EGE HOST PASS',mode,process.platform,process.arch,workspace,binary);
+};

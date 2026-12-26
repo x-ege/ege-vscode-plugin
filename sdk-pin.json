@@ -1,0 +1,18 @@
+{
+  "candidate_only": true,
+  "ccap_commit": "d1876005be7e7cc0c370fadd05dbac6c658c4a17",
+  "files": {
+    "artifact-provenance.json": "ad3d3211a231cb0656d2f727fd63c4b6f6a8fcd229b81a0a6b650e2daa211d3b",
+    "cmake/EgeSDK.cmake": "80ea483f4b3239437c6131fa2d124d7de2fc9c479dd0368977ce1a4741fc2d47",
+    "component-provenance.json": "45f72e3a09ea6c8249cad93107d2e7f4d6b77bc9e0f39b01501e1306b44ca061",
+    "source-submodules.txt": "1636d71d05eb4a9cdfaaa4da4d7618bb0fddce799fa9cee18e168137aea07be0",
+    "version.txt": "b20a182c7b42cbf1ab3e380c2a050d469f6b5eacdf55dff575afb3ca372b6f2b"
+  },
+  "installer_commit": "79b0a5cf1a0680ad92eef905644aeea51a05f0f4",
+  "sdk_commit": "4ea909f8854cf578e2a4935166f3d1fbe889327c",
+  "source_archive_sha256": "a55c57fb968c7aedd369c4afd2f093a22a3ac9c9903088f58101dd3f8aaf06c4",
+  "source_commit": "3a03bff935bcaad1284dcbb40c40b703bc0a9804",
+  "version": "26.12.0",
+  "zip_sha256": "573ca81628d37387c693fcd9217e3069ac76e5f37ffc2ec027e71954f4eacfc8",
+  "zip_url": "https://github.com/x-ege/xege-sdk/releases/download/v26.12.0/ege-26.12.0.zip"
+}
