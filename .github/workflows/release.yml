@@ -124,6 +124,18 @@ jobs:
         
         echo "Version check passed: $TAG_VERSION"
 
+    - name: Verify the publicly downloadable formal SDK
+      if: steps.validate_tag.outputs.should_publish == 'true' && steps.trigger_type.outputs.is_tag == 'true'
+      shell: bash
+      run: |
+        node -e 'if (require("./sdk-pin.json").candidate_only !== false) process.exit(1)'
+        SDK_URL=$(node -p "require('./sdk-pin.json').zip_url")
+        SDK_SHA=$(node -p "require('./sdk-pin.json').zip_sha256")
+        SDK_ARCHIVE=$(mktemp)
+        trap 'rm -f "$SDK_ARCHIVE"' EXIT
+        curl --fail --show-error --silent --location --retry 3 --proto '=https' --proto-redir '=https' "$SDK_URL" --output "$SDK_ARCHIVE"
+        printf '%s  %s\n' "$SDK_SHA" "$SDK_ARCHIVE" | sha256sum --check
+
     - name: Use Node.js
       uses: actions/setup-node@v4
       with:
