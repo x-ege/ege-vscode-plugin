@@ -9,6 +9,7 @@ import decompress = require('decompress');
 const pin = require('../sdk-pin.json') as {
     version: string; sdk_commit: string; source_commit: string; zip_sha256: string; zip_url: string;
     ccap_commit: string; installer_commit: string; source_archive_sha256: string; files: Record<string,string>;
+    candidate_only: boolean; source_tag?: string; official_run_id?: number;
 };
 export const SDK_VERSION = pin.version;
 export const SDK_COMMIT = pin.sdk_commit;
@@ -18,7 +19,10 @@ export const SDK_URL = pin.zip_url;
 export function sha256(file: string) { return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex'); }
 export function verifySdk(dir: string) {
     const info = fs.readJsonSync(path.join(dir, 'sdk-build-info.json'));
-    if (info.version !== SDK_VERSION || info.sdk_commit !== SDK_COMMIT || info.source_commit !== CORE_COMMIT || info.installer_commit !== pin.installer_commit || info.source_archive_sha256 !== pin.source_archive_sha256) {
+    if (info.version !== SDK_VERSION || info.sdk_commit !== SDK_COMMIT || info.source_commit !== CORE_COMMIT ||
+        info.installer_commit !== pin.installer_commit || info.source_archive_sha256 !== pin.source_archive_sha256 ||
+        info.candidate_only !== pin.candidate_only ||
+        (!pin.candidate_only && (info.source_tag !== pin.source_tag || info.official_run_id !== pin.official_run_id))) {
         throw new Error('XEGE SDK version or source revision mismatch. Expected ' + SDK_VERSION + ' (' + SDK_COMMIT + ').');
     }
     if (fs.readFileSync(path.join(dir, 'source-commit.txt'), 'utf8').trim() !== CORE_COMMIT) {

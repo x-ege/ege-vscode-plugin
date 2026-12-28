@@ -1,5 +1,5 @@
 # XEGE for Visual Studio Code — native 26.12 candidate
-Create, build and run [XEGE](https://xege.org) C++ graphics projects natively. The extension embeds a verified XEGE 26.12.0 SDK and its matching source, based on immutable SDK/core/ccap revisions in [sdk-pin.json](sdk-pin.json). The extension version is separate from the XEGE library version.
+Create, build and run [XEGE](https://xege.org) C++ graphics projects natively. The extension embeds a verified XEGE 26.12.0 SDK and its matching source, based on the formal, tag-derived SDK and immutable SDK/core/ccap revisions in [sdk-pin.json](sdk-pin.json). The extension version is separate from the XEGE library version.
 
 ## Install and run
 Install the candidate VSIX with **Extensions: Install from VSIX…** in a separate test profile if upgrading from 1.0.3/1.1.0. It is not a Marketplace release.
@@ -25,7 +25,7 @@ The examples support graphical windows and EGE rendering natively. Camera access
 ## SDK cache and downloads
 **EGE: Install verified SDK into extension cache** prepares a versioned private extension cache, not a system-wide compiler installation. **Cleanup caches** removes this extension's private cache only. Old caches and previously installed compiler-global files are left alone.
 
-By default no network is needed: the VSIX bundles both precompiled SDK and source. `ege.downloadFromOfficial` still selects download instead of the bundle; the new downloader uses the exact versioned URL plus the hard-coded SHA256 in sdk-pin.json. `ege.sdkDownloadUrl` may select an HTTPS mirror only if it serves the same exact ZIP. The old `ege.update_url` configuration is retained/deprecated (not consulted for native downloads); the legacy 1.0.3 external API remains unaffected. An unavailable candidate release URL or failed digest will produce an error rather than silently accepting arbitrary latest content. Keep the setting off until the tested archive has been published.
+By default no network is needed: the VSIX bundles both precompiled SDK and source. `ege.downloadFromOfficial` still selects download instead of the bundle; the new downloader uses the exact versioned URL plus the hard-coded SHA256 in sdk-pin.json. `ege.sdkDownloadUrl` may select an HTTPS mirror only if it serves the same exact ZIP. The old `ege.update_url` configuration is retained/deprecated (not consulted for native downloads); the legacy 1.0.3 external API remains unaffected. An unavailable SDK release URL or failed digest will produce an error rather than silently accepting arbitrary latest content. Keep the setting off until the tested archive has been published.
 
 ## Reproduce the candidate
 The generated bundles are not committed as duplicate large binary blobs:

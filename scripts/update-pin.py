@@ -23,6 +23,9 @@ def main():
         assert a.ccap in read('source-submodules.txt').decode()
         provenance=json.loads(read('artifact-provenance.json'))
         assert provenance['source_commit']==a.core and provenance['version']==info['version']
+        if not info['candidate_only']:
+            assert info['source_tag']=='v'+info['version'] and isinstance(info['official_run_id'],int) and info['official_run_id']>0,'Formal SDK requires tag/run provenance'
+            assert provenance['candidate_only'] is False and provenance['source_tag']==info['source_tag'] and provenance['official_run_id']==info['official_run_id'] and provenance['archive_sha256']==info['source_archive_sha256'],'Formal SDK provenance mismatch'
         for name,expected in provenance['files'].items():
             assert digest(read(name))==expected,'Archive payload mismatch: '+name
         names=['artifact-provenance.json','cmake/EgeSDK.cmake','source-submodules.txt','version.txt']

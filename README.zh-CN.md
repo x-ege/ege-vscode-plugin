@@ -1,5 +1,5 @@
 # XEGE VS Code 插件：26.12 Native 候选版
-本插件用于创建、构建和运行 [XEGE](https://xege.org) C++ 图形项目，内置经过核验的 XEGE 26.12.0 预编译 SDK 与对应源码。插件版本与 EGE 库版本分开，确切版本、源码提交及压缩包 SHA256 记录在 sdk-pin.json。
+本插件用于创建、构建和运行 [XEGE](https://xege.org) C++ 图形项目，内置根据正式核心标签构建、经过核验的 XEGE 26.12.0 预编译 SDK 与对应源码。插件版本与 EGE 库版本分开，确切版本、源码提交及压缩包 SHA256 记录在 sdk-pin.json。
 
 ## 使用
 1. 在 VS Code 的扩展界面选择“从 VSIX 安装”，安装候选包。尚未上架 Marketplace。
@@ -18,7 +18,7 @@ MinGW 用户在正确编译器位于 PATH 的环境中启动 VS Code，并设置
 
 ## 下载、版本与旧配置
 默认离线使用内置 SDK，版本化缓存属于插件自身，不会写入系统编译器路径。旧全局配置命令现在只准备私有 SDK 缓存；历史缓存和已安装的编译器文件不会被清理。
-`ege.downloadFromOfficial` 仍保留，开启后只下载当前插件固定版本的 ZIP，必须匹配 sdk-pin.json 内 SHA256。`ege.sdkDownloadUrl` 可以指定提供相同字节的 HTTPS 镜像；旧 `ege.update_url` 保留但不用于 Native 下载，旧 1.0.3 插件的官网版本查询及 ZIP 接口不受影响。候选包正式发布前请保持该下载开关关闭。
+`ege.downloadFromOfficial` 仍保留，开启后只下载当前插件固定版本的 ZIP，必须匹配 sdk-pin.json 内 SHA256。`ege.sdkDownloadUrl` 可以指定提供相同字节的 HTTPS 镜像；旧 `ege.update_url` 保留但不用于 Native 下载，旧 1.0.3 插件的官网版本查询及 ZIP 接口不受影响。SDK 压缩包正式公开前请保持该下载开关关闭。
 
 ## 开发与验收
 源码与 SDK 由固定 Git 提交生成，不重复提交巨大的二进制副本。根据 sdk-pin.json 获取对应 SDK 与带子模块的 XEGE 源码，然后运行：
