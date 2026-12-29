@@ -1,0 +1,100 @@
+name: Publish EGE 1.1.99 to Marketplace pre-release
+on:
+  push:
+    tags: ['market-preview-1.1.99']
+permissions:
+  contents: read
+concurrency:
+  group: ege-marketplace-preview-1.1.99
+  cancel-in-progress: false
+jobs:
+  preview:
+    if: github.repository == 'x-ege/ege-vscode-plugin' && github.ref == 'refs/tags/market-preview-1.1.99'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.x
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Verify preview version and exact SDK pins
+        run: |
+          node - <<'JS'
+          const assert = require('node:assert/strict');
+          const pkg = require('./package.json'), pin = require('./sdk-pin.json');
+          assert.equal(pkg.publisher + '.' + pkg.name, 'wysaid.ege');
+          assert.equal(pkg.version, '1.1.99');
+          assert.equal(pin.sdk_commit, '5f3f569ff8753ffbe348e676388cfa3bf29d6218');
+          assert.equal(pin.source_commit, 'a65315017ea7b5794a4634aef0583992356042e7');
+          assert.equal(pin.zip_sha256, 'c6895292bc463982c46079cdc588475e7e48dec1f66c6a21d5b40e047e3e30fd');
+          assert.equal(pin.zip_url, 'https://github.com/x-ege/xege-sdk/releases/download/preview-26.12.0-rc.1/ege-26.12.0.zip');
+          JS
+      - uses: actions/checkout@v4
+        with:
+          repository: x-ege/xege-sdk
+          ref: 5f3f569ff8753ffbe348e676388cfa3bf29d6218
+          path: .candidate-sdk-checkout
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          repository: x-ege/xege
+          ref: a65315017ea7b5794a4634aef0583992356042e7
+          path: .candidate-core-checkout
+          submodules: recursive
+          persist-credentials: false
+      - name: Import and test pinned SDK and extension
+        run: |
+          python scripts/import-sdk.py --sdk .candidate-sdk-checkout --core .candidate-core-checkout
+          npm ci --ignore-scripts --registry=https://registry.npmjs.org
+          npm test
+          node - <<'JS'
+          const fs = require('node:fs'), os = require('node:os'), path = require('node:path');
+          const sdk = require('./dist/sdk.js');
+          (async () => {
+            const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'ege-preview-sdk-'));
+            try {
+              const target = path.join(temp, 'downloaded');
+              await sdk.installDownloadedSdk(sdk.SDK_URL, target);
+              sdk.verifySdk(target);
+              console.log('Public RC download and provenance validated.');
+            } finally { fs.rmSync(temp, {recursive:true, force:true}); }
+          })().catch(error => { console.error(error.message); process.exit(1); });
+          JS
+      - name: Build verified pre-release package
+        run: |
+          npx --no-install vsce package --pre-release --no-dependencies -o "$RUNNER_TEMP/ege-1.1.99.vsix"
+          python - <<'PY'
+          import zipfile,json,os,hashlib
+          path=os.path.join(os.environ['RUNNER_TEMP'],'ege-1.1.99.vsix')
+          with zipfile.ZipFile(path) as z:
+              pkg=json.loads(z.read('extension/package.json'))
+              assert (pkg['publisher'],pkg['name'],pkg['version'])==('wysaid','ege','1.1.99')
+              assert 'Microsoft.VisualStudio.Code.PreRelease' in z.read('extension.vsixmanifest').decode()
+              pin=json.loads(z.read('extension/sdk-pin.json'))
+              assert pin['zip_sha256']=='c6895292bc463982c46079cdc588475e7e48dec1f66c6a21d5b40e047e3e30fd'
+              assert pin['zip_url'].endswith('/preview-26.12.0-rc.1/ege-26.12.0.zip')
+              manifest=json.loads(z.read('extension/bundle/ege_bundle/artifact-provenance.json'))
+              for name,digest in manifest['files'].items():
+                  if name.startswith(('include/','lib/','licenses/','source/')) or name in ('LICENSE','THIRD_PARTY_NOTICES.md','component-provenance.json'):
+                      assert hashlib.sha256(z.read('extension/bundle/ege_bundle/'+name)).hexdigest()==digest,name
+                  elif name.startswith('demo/'):
+                      assert hashlib.sha256(z.read('extension/cmake_template/ege_demos/'+name[5:])).hexdigest()==digest,name
+          print(hashlib.sha256(open(path,'rb').read()).hexdigest())
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ege-1.1.99-marketplace-preview
+          path: ${{ runner.temp }}/ege-1.1.99.vsix
+          retention-days: 30
+      - name: Publish only as Marketplace pre-release
+        env:
+          VSCE_PAT: ${{ secrets.MS_STORE_TOKEN }}
+        run: |
+          test -n "$VSCE_PAT"
+          npx --no-install vsce publish --pre-release --packagePath "$RUNNER_TEMP/ege-1.1.99.vsix"

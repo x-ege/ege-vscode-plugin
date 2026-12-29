@@ -24,3 +24,5 @@ dist/**
 !dist/extension.js.LICENSE.txt
 !README.md
 !README.zh-CN.md
+
+.github/workflows/marketplace-preview-1.1.99.yml
