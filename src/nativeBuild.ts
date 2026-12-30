@@ -33,8 +33,9 @@ target_compile_features(ege-single PRIVATE cxx_std_17)
 if(WIN32)
     target_compile_definitions(ege-single PRIVATE NOMINMAX${showConsole ? ' SHOW_CONSOLE' : ''})
 endif()
+# Decode generated UTF-8 source without overriding the execution charset.
 if(MSVC)
-    target_compile_options(ege-single PRIVATE /utf-8)
+    target_compile_options(ege-single PRIVATE /source-charset:utf-8)
 endif()
 set_target_properties(ege-single PROPERTIES RUNTIME_OUTPUT_DIRECTORY "\${CMAKE_BINARY_DIR}/bin/$<CONFIG>")
 `;

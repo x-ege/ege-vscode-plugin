@@ -15,6 +15,10 @@ file(GLOB DEMO_SOURCE CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/*.cpp" "${C
 add_executable(ege-demo ${DEMO_SOURCE})
 target_link_libraries(ege-demo PRIVATE EGE::EGE)
 target_compile_features(ege-demo PRIVATE cxx_std_17)
+# Decode generated UTF-8 source without overriding the execution charset.
+if(MSVC)
+    target_compile_options(ege-demo PRIVATE /source-charset:utf-8)
+endif()
 if(WIN32)
     target_compile_definitions(ege-demo PRIVATE NOMINMAX)
 endif()

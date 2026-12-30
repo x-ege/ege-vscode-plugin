@@ -86,6 +86,11 @@ jobs:
         run: npm ci --ignore-scripts --registry=https://registry.npmjs.org
       - name: Test and build extension
         run: npm test && npm run package
+      - name: MSVC source and execution charset regression
+        if: matrix.name == 'windows-msvc'
+        env:
+          EGE_TEST_MSVC_CHARSET: '1'
+        run: node --test test/msvc-charset.test.cjs
       - name: Native Linux host acceptance
         if: runner.os == 'Linux'
         shell: bash
