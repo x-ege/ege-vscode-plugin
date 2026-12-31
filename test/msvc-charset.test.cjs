@@ -28,6 +28,7 @@ test('all generated MSVC targets default to a private UTF-8 source charset', () 
         const cmake = definition(mode, root);
         assert.match(cmake, new RegExp('get_target_property\\(_ege_compile_options ' + target + ' COMPILE_OPTIONS\\)'), mode.name);
         assert.match(cmake, new RegExp('target_compile_options\\(' + target + ' PRIVATE /source-charset:utf-8\\)'), mode.name);
+        assert.match(cmake, /separate_arguments\(_ege_options WINDOWS_COMMAND/, mode.name);
         assert.match(cmake, /CMAKE_CXX_FLAGS_\$\{_ege_config_upper\}/, mode.name);
         assert.doesNotMatch(cmake, /target_compile_options\([^\n]* PRIVATE \/(?:utf-8\b|execution-charset:)/, mode.name);
     }
@@ -86,7 +87,7 @@ set_target_properties(user-owned PROPERTIES RUNTIME_OUTPUT_DIRECTORY "\${CMAKE_B
     }
 });
 
-test('MSVC generated targets honor an explicit UTF-8 consumer option', {
+test('MSVC generated targets distinguish explicit UTF-8 options from macro values', {
     skip: process.env.EGE_TEST_MSVC_CHARSET !== '1',
 }, () => {
     assert.equal(process.platform, 'win32', 'This fixture requires the Windows MSVC lane');
@@ -96,20 +97,29 @@ test('MSVC generated targets honor an explicit UTF-8 consumer option', {
     };
     try {
         for (const mode of modes) {
-            for (const flag of ['global', 'quoted', 'directory', 'release']) {
+            for (const flag of ['global', 'quoted', 'directory', 'release', 'global-macro', 'directory-macro', 'release-macro']) {
                 const dir = path.join(temp, mode.name, flag);
                 const sdk = path.join(dir, 'ege');
                 fs.mkdirSync(path.join(sdk, 'cmake'), { recursive: true });
                 fs.writeFileSync(path.join(sdk, 'cmake', 'EgeSDK.cmake'),
                     'add_library(ege-sdk INTERFACE)\nadd_library(EGE::EGE ALIAS ege-sdk)\n');
                 fs.writeFileSync(path.join(sdk, 'CMakeLists.txt'), 'add_library(xege INTERFACE)\n');
+                const macro = flag.endsWith('-macro');
+                const check = macro
+                    ? 'sizeof(text) == 3 && (unsigned char)text[0] == 0xd6 && (unsigned char)text[1] == 0xd0'
+                    : 'sizeof(text) == 4 && (unsigned char)text[0] == 0xe4 && (unsigned char)text[1] == 0xb8 && (unsigned char)text[2] == 0xad';
                 fs.writeFileSync(path.join(dir, 'main.cpp'),
-                    'int main() { const char text[] = "中"; return sizeof(text) == 4 && (unsigned char)text[0] == 0xe4 && (unsigned char)text[1] == 0xb8 && (unsigned char)text[2] == 0xad ? 0 : 1; }\n');
+                    'int main() { const char text[] = "中"; return ' + check + ' ? 0 : 1; }\n');
                 const target = mode.standalone ? 'ege-single' : 'ege-demo';
                 let cmake = definition(mode, dir);
-                if (flag === 'directory') {
+                if (flag === 'directory' || flag === 'directory-macro') {
+                    const option = macro ? '[=[/DCHARSET="/utf-8"]=]' : '/utf-8';
                     cmake = cmake.replace('add_executable(' + target,
-                        'add_compile_options(/utf-8)\nadd_executable(' + target);
+                        'add_compile_options(' + option + ')\nadd_executable(' + target);
+                }
+                if (macro) {
+                    // Force a known execution encoding; the UTF-8 source still needs its default.
+                    cmake += `\ntarget_compile_options(${target} PRIVATE /execution-charset:.936)\n`;
                 }
                 fs.writeFileSync(path.join(dir, 'CMakeLists.txt'), cmake);
                 const build = path.join(dir, 'build');
@@ -117,6 +127,8 @@ test('MSVC generated targets honor an explicit UTF-8 consumer option', {
                 if (flag === 'global') args.push('-DCMAKE_CXX_FLAGS=/utf-8');
                 if (flag === 'quoted') args.push('-DCMAKE_CXX_FLAGS="/utf-8"');
                 if (flag === 'release') args.push('-DCMAKE_CXX_FLAGS_RELEASE=/utf-8');
+                if (flag === 'global-macro') args.push('-DCMAKE_CXX_FLAGS=/DCHARSET="/utf-8"');
+                if (flag === 'release-macro') args.push('-DCMAKE_CXX_FLAGS_RELEASE=/DCHARSET="abc /utf-8 def"');
                 run('cmake', args, dir);
                 run('cmake', ['--build', build, '--config', 'Release', '--parallel', '2'], dir);
                 run(path.join(build, 'bin', 'Release', target + '.exe'), [], dir);
