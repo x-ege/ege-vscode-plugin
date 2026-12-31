@@ -15,10 +15,10 @@ def main():
     a=p.parse_args()
     assert digest(a.zip.read_bytes())==a.sha256,'Unexpected ZIP digest'
     with zipfile.ZipFile(a.zip) as z:
-        prefix='ege-26.12.0/'
+        prefix='ege-27.01.0/'
         def read(name):return z.read(prefix+name)
         info=json.loads(read('sdk-build-info.json'))
-        assert info['version']=='26.12.0' and info['sdk_commit']==a.sdk and info['source_commit']==a.core
+        assert info['version']=='27.01.0' and info['sdk_commit']==a.sdk and info['source_commit']==a.core
         assert read('source-commit.txt').decode().strip()==a.core
         assert a.ccap in read('source-submodules.txt').decode()
         provenance=json.loads(read('artifact-provenance.json'))

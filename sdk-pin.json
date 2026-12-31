@@ -2,18 +2,18 @@
   "candidate_only": false,
   "ccap_commit": "d1876005be7e7cc0c370fadd05dbac6c658c4a17",
   "files": {
-    "artifact-provenance.json": "6bedefb7c8b1bf3f281754b41ec80ccfd72f55a814fbfd2732b7b3a8b1913aa0",
-    "cmake/EgeSDK.cmake": "80ea483f4b3239437c6131fa2d124d7de2fc9c479dd0368977ce1a4741fc2d47",
+    "artifact-provenance.json": "046a4bfb165fb3ce9788b0c7f10b9b4c04123aa0b27b2c2af6ac1c5f7467faac",
+    "cmake/EgeSDK.cmake": "e43979e6e46505ae892e7c0c8bc0b239b30d38a391df47792de90e22d607c92d",
     "source-submodules.txt": "d2a72f8d1e3d484fd44ec1e8c0ff29d42a81e55dd8da67c025403d8853cfd2e0",
-    "version.txt": "b20a182c7b42cbf1ab3e380c2a050d469f6b5eacdf55dff575afb3ca372b6f2b"
+    "version.txt": "48122cdc361f209c850602dbfcdc4683875749a6bb302e07d48fbe4b8365ce0d"
   },
   "installer_commit": "b1b86ea28d0492a01f692413f6685995324d4f87",
-  "official_run_id": 52258116699,
-  "sdk_commit": "5f3f569ff8753ffbe348e676388cfa3bf29d6218",
-  "source_archive_sha256": "c3f729fe611c4ce66bea53efd02e90571a78cc82cdb645834d74fb703f4c9ee5",
-  "source_commit": "a65315017ea7b5794a4634aef0583992356042e7",
-  "source_tag": "v26.12.0",
-  "version": "26.12.0",
-  "zip_sha256": "c6895292bc463982c46079cdc588475e7e48dec1f66c6a21d5b40e047e3e30fd",
-  "zip_url": "https://github.com/x-ege/xege-sdk/releases/download/v26.12.0/ege-26.12.0.zip"
+  "official_run_id": 53024847111,
+  "sdk_commit": "cf106c450b4387bb0018e181bafdd275f64c84c1",
+  "source_archive_sha256": "3dc2879dc8084a92f9d04ca2a6292012ef91aadd0f28fb52a11f34f23ba8d63f",
+  "source_commit": "a0d52f36406b9487c8c1cf827829fb49ce452f98",
+  "source_tag": "v27.01.0",
+  "version": "27.01.0",
+  "zip_sha256": "9f026e1c794c01fdee7db7031f0c7c0d415f07f7af67880634bd8479acea86fb",
+  "zip_url": "https://github.com/x-ege/xege-sdk/releases/download/v27.01.0/ege-27.01.0.zip"
 }

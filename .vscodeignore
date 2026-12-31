@@ -18,6 +18,7 @@ scripts/**
 .candidate-core-checkout/**
 
 package-*.log
+build/**
 
 dist/**
 !dist/extension.js

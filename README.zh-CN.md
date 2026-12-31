@@ -1,5 +1,5 @@
-# XEGE VS Code 插件：26.12 Native 候选版
-本插件用于创建、构建和运行 [XEGE](https://xege.org) C++ 图形项目，内置根据正式核心标签构建、经过核验的 XEGE 26.12.0 预编译 SDK 与对应源码。插件版本与 EGE 库版本分开，确切版本、源码提交及压缩包 SHA256 记录在 sdk-pin.json。
+# XEGE VS Code 插件：27.01 Native 候选版
+本插件用于创建、构建和运行 [XEGE](https://xege.org) C++ 图形项目，内置根据正式核心标签构建、经过核验的 XEGE 27.01.0 预编译 SDK 与对应源码。插件版本与 EGE 库版本分开，确切版本、源码提交及压缩包 SHA256 记录在 sdk-pin.json。
 
 ## 使用
 1. 在 VS Code 的扩展界面选择“从 VSIX 安装”，安装候选包。尚未上架 Marketplace。

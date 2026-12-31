@@ -86,7 +86,7 @@
         "ege.sdkDownloadUrl": {
           "type": "string",
           "default": "",
-          "description": "Optional HTTPS mirror for the exact pinned XEGE 26.12.0 SDK ZIP; SHA256 must match the extension pin.",
+          "description": "Optional HTTPS mirror for the exact pinned XEGE 27.01.0 SDK ZIP; SHA256 must match the extension pin.",
           "scope": "resource"
         },
         "ege.cmakePath": {

@@ -3,7 +3,7 @@ const root=path.resolve(__dirname,'..');
 const { verifySdk, SDK_VERSION, CORE_COMMIT, SDK_SHA256 }=require('../dist/sdk.js');
 const { singleFileCMake,cmakeQuote,buildKey,WINDOWS_RUN_ARGS }=require('../dist/nativeBuild.js');
 test('pinned bundled payload and source version',()=>{
- assert.equal(SDK_VERSION,'26.12.0');assert.match(SDK_SHA256,/^[a-f0-9]{64}$/);
+ assert.equal(SDK_VERSION,'27.01.0');assert.match(SDK_SHA256,/^[a-f0-9]{64}$/);
  verifySdk(path.join(root,'bundle/ege_bundle'));
  assert.equal(fs.readFileSync(path.join(root,'bundle/ege_src/source-commit.txt'),'utf8').trim(),CORE_COMMIT);
  assert.ok(fs.existsSync(path.join(root,'bundle/ege_src/3rdparty/ccap/src/ccap_core.cpp')));

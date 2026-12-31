@@ -99,12 +99,12 @@ int main(){
    throw error;
  }
  await executeTask('Run Project (Release)',mode==='source'?480000:180000);
- assert.match(fs.readFileSync(evidence,'utf8'),/version=261200/);
+ assert.match(fs.readFileSync(evidence,'utf8'),/version=270100/);
  fs.unlinkSync(evidence); }
  const binary=await vscode.commands.executeCommand('ege.buildAndRunCurrentFile',vscode.Uri.file(source));
  assert.ok(binary && fs.existsSync(binary));
  await waitForFile(evidence);
- assert.match(fs.readFileSync(evidence,'utf8'),/version=261200/);
+ assert.match(fs.readFileSync(evidence,'utf8'),/version=270100/);
  if(process.platform==='darwin') {
   const output=execFileSync('file',[binary],{encoding:'utf8'});assert.match(output,/Mach-O/);assert.match(output,process.arch==='arm64'?/arm64/:/x86_64/);
  } else if(process.platform==='linux') assert.match(execFileSync('file',[binary],{encoding:'utf8'}),/ELF/);
