@@ -1,5 +1,5 @@
-# XEGE for Visual Studio Code — native 26.12 candidate
-Create, build and run [XEGE](https://xege.org) C++ graphics projects natively. The extension embeds a verified XEGE 26.12.0 SDK and its matching source, based on the formal, tag-derived SDK and immutable SDK/core/ccap revisions in [sdk-pin.json](sdk-pin.json). The extension version is separate from the XEGE library version.
+# XEGE for Visual Studio Code — native 27.01 candidate
+Create, build and run [XEGE](https://xege.org) C++ graphics projects natively. The extension embeds a verified XEGE 27.01.0 SDK and its matching source, based on the formal, tag-derived SDK and immutable SDK/core/ccap revisions in [sdk-pin.json](sdk-pin.json). The extension version is separate from the XEGE library version.
 
 ## Install and run
 Install the candidate VSIX with **Extensions: Install from VSIX…** in a separate test profile if upgrading from 1.0.3/1.1.0. It is not a Marketplace release.

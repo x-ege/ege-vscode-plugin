@@ -1,6 +1,6 @@
 # 1.2.0 — candidate
 
-- Native XEGE 26.12 SDK/source project and single-file builds on macOS, Linux and Windows. No MinGW cross-compilation or Wine on Unix.
+- Native XEGE 27.01 SDK/source project and single-file builds on macOS, Linux and Windows. No MinGW cross-compilation or Wine on Unix.
 - Immutable SDK/core/ccap pin, digest-checked versioned downloads, extension-private SDK cache, existing project backups.
 - Isolated native VS Code extension-host and CMake acceptance tests; preserved old endpoint contract.
 

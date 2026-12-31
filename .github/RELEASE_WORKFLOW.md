@@ -203,4 +203,4 @@ The workflow requires the following GitHub secret:
 - `test`
 - `1.0` (incomplete version)
 
-Native 26.12 builds first require the exact SDK/core/ccap checkouts from sdk-pin.json and scripts/import-sdk.py. The build consumes pinned local dependencies and packages the generated native bundles only. Candidate branch CI does not publish.
+Native 27.01 builds first require the exact SDK/core/ccap checkouts from sdk-pin.json and scripts/import-sdk.py. The build consumes pinned local dependencies and packages the generated native bundles only. Candidate branch CI does not publish.
