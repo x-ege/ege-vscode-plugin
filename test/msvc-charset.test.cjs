@@ -22,13 +22,14 @@ function definition(mode, dir) {
     return fs.readFileSync(path.join(root, 'cmake_template', template), 'utf8');
 }
 
-test('all generated MSVC targets select only the UTF-8 source charset privately', () => {
+test('all generated MSVC targets default to a private UTF-8 source charset', () => {
     for (const mode of modes) {
         const target = mode.standalone ? 'ege-single' : 'ege-demo';
         const cmake = definition(mode, root);
-        assert.match(cmake, new RegExp('if\\(MSVC\\)\\s+target_compile_options\\(' +
-            target + ' PRIVATE /source-charset:utf-8\\)\\s+endif\\(\\)'), mode.name);
-        assert.doesNotMatch(cmake, /\/utf-8\b|\/execution-charset:/, mode.name);
+        assert.match(cmake, new RegExp('get_target_property\\(_ege_compile_options ' + target + ' COMPILE_OPTIONS\\)'), mode.name);
+        assert.match(cmake, new RegExp('target_compile_options\\(' + target + ' PRIVATE /source-charset:utf-8\\)'), mode.name);
+        assert.match(cmake, /CMAKE_CXX_FLAGS_\$\{_ege_config_upper\}/, mode.name);
+        assert.doesNotMatch(cmake, /target_compile_options\([^\n]* PRIVATE \/(?:utf-8\b|execution-charset:)/, mode.name);
     }
 });
 
@@ -49,9 +50,8 @@ test('MSVC generated targets preserve GBK execution charset and unrelated target
             const sdk = path.join(dir, 'ege');
             fs.mkdirSync(path.join(sdk, 'cmake'), { recursive: true });
             fs.mkdirSync(path.join(dir, 'existing'));
-            // Isolated *corrected-interface* fixture: no transitive charset.
-            // The actual RC1 pin is deliberately unchanged and separately tested
-            // by the existing real SDK extension-host CI.
+            // Isolated charset-neutral interface fixture.
+            // The exact formal SDK is separately tested by extension-host CI.
             fs.writeFileSync(path.join(sdk, 'cmake', 'EgeSDK.cmake'),
                 'add_library(ege-sdk INTERFACE)\nadd_library(EGE::EGE ALIAS ege-sdk)\n');
             fs.writeFileSync(path.join(sdk, 'CMakeLists.txt'), 'add_library(xege INTERFACE)\n');
@@ -79,6 +79,47 @@ set_target_properties(user-owned PROPERTIES RUNTIME_OUTPUT_DIRECTORY "\${CMAKE_B
             run('cmake', ['--build', build, '--config', 'Release', '--parallel', '2'], dir);
             for (const exe of [target, 'user-owned']) {
                 run(path.join(build, 'bin', 'Release', exe + '.exe'), [], dir);
+            }
+        }
+    } finally {
+        fs.rmSync(temp, { recursive: true, force: true });
+    }
+});
+
+test('MSVC generated targets honor an explicit UTF-8 consumer option', {
+    skip: process.env.EGE_TEST_MSVC_CHARSET !== '1',
+}, () => {
+    assert.equal(process.platform, 'win32', 'This fixture requires the Windows MSVC lane');
+    const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'ege-msvc-user-utf8-'));
+    const run = (command, args, cwd) => {
+        execFileSync(command, args, { cwd, stdio: 'pipe', encoding: 'utf8', timeout: 120000 });
+    };
+    try {
+        for (const mode of modes) {
+            for (const flag of ['global', 'quoted', 'directory', 'release']) {
+                const dir = path.join(temp, mode.name, flag);
+                const sdk = path.join(dir, 'ege');
+                fs.mkdirSync(path.join(sdk, 'cmake'), { recursive: true });
+                fs.writeFileSync(path.join(sdk, 'cmake', 'EgeSDK.cmake'),
+                    'add_library(ege-sdk INTERFACE)\nadd_library(EGE::EGE ALIAS ege-sdk)\n');
+                fs.writeFileSync(path.join(sdk, 'CMakeLists.txt'), 'add_library(xege INTERFACE)\n');
+                fs.writeFileSync(path.join(dir, 'main.cpp'),
+                    'int main() { const char text[] = "中"; return sizeof(text) == 4 && (unsigned char)text[0] == 0xe4 && (unsigned char)text[1] == 0xb8 && (unsigned char)text[2] == 0xad ? 0 : 1; }\n');
+                const target = mode.standalone ? 'ege-single' : 'ege-demo';
+                let cmake = definition(mode, dir);
+                if (flag === 'directory') {
+                    cmake = cmake.replace('add_executable(' + target,
+                        'add_compile_options(/utf-8)\nadd_executable(' + target);
+                }
+                fs.writeFileSync(path.join(dir, 'CMakeLists.txt'), cmake);
+                const build = path.join(dir, 'build');
+                const args = ['-S', dir, '-B', build, '-G', 'Visual Studio 17 2022', '-A', 'x64'];
+                if (flag === 'global') args.push('-DCMAKE_CXX_FLAGS=/utf-8');
+                if (flag === 'quoted') args.push('-DCMAKE_CXX_FLAGS="/utf-8"');
+                if (flag === 'release') args.push('-DCMAKE_CXX_FLAGS_RELEASE=/utf-8');
+                run('cmake', args, dir);
+                run('cmake', ['--build', build, '--config', 'Release', '--parallel', '2'], dir);
+                run(path.join(build, 'bin', 'Release', target + '.exe'), [], dir);
             }
         }
     } finally {
